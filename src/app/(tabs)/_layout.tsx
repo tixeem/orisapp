@@ -1,5 +1,6 @@
 import { BlurView } from 'expo-blur';
 import { Redirect } from 'expo-router';
+import { NativeTabs, type SFSymbolIcon } from 'expo-router/native-tabs';
 import { Tabs } from 'expo-router/tabs';
 import * as Haptics from 'expo-haptics';
 import React, { useEffect, useRef } from 'react';
@@ -85,6 +86,9 @@ export default function TabsLayout() {
   if (!student) return <Redirect href="/login" />;
   if (!profile) return <Redirect href="/profil?setup=1" />;
 
+  // Sur iPhone : vraie barre d'onglets iOS (Liquid Glass sur iOS 26, icônes SF Symbols).
+  if (Platform.OS === 'ios') return <IosTabs />;
+
   return (
     <Tabs
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg }, animation: 'none' }}
@@ -110,6 +114,33 @@ export default function TabsLayout() {
         <Tabs.Screen key={t.name} name={t.name} />
       ))}
     </Tabs>
+  );
+}
+
+const SF: Record<string, SFSymbolIcon['sf']> = {
+  accueil: { default: 'house', selected: 'house.fill' },
+  notes: { default: 'chart.bar', selected: 'chart.bar.fill' },
+  cours: { default: 'rectangle.on.rectangle', selected: 'rectangle.fill.on.rectangle.fill' },
+  devoirs: { default: 'book', selected: 'book.fill' },
+  planning: { default: 'calendar', selected: 'calendar' },
+};
+
+function IosTabs() {
+  const { accent } = useSession();
+  return (
+    <NativeTabs
+      tintColor={accent}
+      iconColor={{ default: colors.muted, selected: accent }}
+      labelStyle={{ default: { color: colors.muted }, selected: { color: accent } }}
+      minimizeBehavior="onScrollDown"
+    >
+      {TABS.map((t) => (
+        <NativeTabs.Trigger key={t.name} name={t.name} contentStyle={{ backgroundColor: colors.bg }}>
+          <NativeTabs.Trigger.Icon sf={SF[t.name]} />
+          <NativeTabs.Trigger.Label>{t.label}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+      ))}
+    </NativeTabs>
   );
 }
 

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Image, Pressable, RefreshControl, ScrollView, StyleProp, StyleSheet, Text,
+  ActivityIndicator, Animated, Image, Platform, Pressable, RefreshControl, ScrollView, StyleProp, StyleSheet, Text,
   TextStyle, View, ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -104,13 +104,16 @@ export function Screen({
       style={styles.screen}
       contentContainerStyle={{
         paddingTop: header ? 14 : 12,
-        paddingBottom: insets.bottom + 84,
+        // iPhone : la barre d'onglets native ajoute déjà sa marge au défilement.
+        paddingBottom: Platform.OS === 'ios' ? 32 : insets.bottom + 84,
         paddingHorizontal: 20,
       }}
       refreshControl={onRefresh ? <RefreshControl refreshing={busy} onRefresh={handleRefresh} tintColor={accent} /> : undefined}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       automaticallyAdjustKeyboardInsets
+      // Laisse iOS ajouter la place de la barre d'onglets (Liquid Glass) en bas.
+      contentInsetAdjustmentBehavior="automatic"
     >
       {onBack ? (
         <View style={{ marginBottom: 10, alignSelf: 'flex-start' }}>
