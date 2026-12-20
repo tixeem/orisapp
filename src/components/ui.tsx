@@ -63,7 +63,7 @@ export function Screen({
       style={styles.screen}
       contentContainerStyle={{
         paddingTop: header ? insets.top + 14 : 12,
-        paddingBottom: insets.bottom + 110,
+        paddingBottom: insets.bottom + 84,
         paddingHorizontal: 20,
       }}
       refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={accent} /> : undefined}
@@ -106,7 +106,7 @@ export function Card({ children, style, onPress, padded = true }: {
 
 export function SectionTitle({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <View style={[styles.row, { marginTop: 28, marginBottom: 10, paddingHorizontal: 2 }]}>
+    <View style={[styles.row, { marginTop: 26, marginBottom: 8, paddingHorizontal: 4 }]}>
       <Txt variant="overline" muted style={{ flex: 1 }}>{children}</Txt>
       {right}
     </View>
@@ -157,7 +157,7 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
       {loading ? <ActivityIndicator color={fg} /> : (
         <>
           {icon ? <Icon name={icon} color={fg} size={18} /> : null}
-          <Text style={{ color: fg, fontSize: 16, fontWeight: '600' }}>{label}</Text>
+          <Text style={{ color: fg, fontSize: 17, fontWeight: '600', letterSpacing: -0.4 }}>{label}</Text>
         </>
       )}
     </PressScale>
@@ -176,7 +176,7 @@ export function Segmented<T extends string>({ options, value, onChange }: {
   }, [index, x]);
   const segW = width / options.length;
   return (
-    <View style={styles.segmented} onLayout={(e) => setWidth(e.nativeEvent.layout.width - 6)}>
+    <View style={styles.segmented} onLayout={(e) => setWidth(e.nativeEvent.layout.width - 4)}>
       {width > 0 ? (
         <Animated.View
           style={[styles.segmentThumb, { width: segW, transform: [{ translateX: Animated.multiply(x, segW) }] }]}
@@ -186,8 +186,8 @@ export function Segmented<T extends string>({ options, value, onChange }: {
         const active = o.value === value;
         return (
           <Pressable key={o.value} onPress={() => onChange(o.value)} style={styles.segment}>
-            <Txt variant="callout" weight="600" color={active ? colors.text : colors.muted} numberOfLines={1}>
-              {o.label}{o.count ? ` · ${o.count}` : ''}
+            <Txt variant="caption" weight={active ? '600' : '500'} size={13} color={active ? colors.text : colors.muted} numberOfLines={1}>
+              {o.label}{o.count ? ` (${o.count})` : ''}
             </Txt>
           </Pressable>
         );
@@ -232,7 +232,7 @@ export function IconButton({ icon, onPress, color }: { icon: IconName; onPress: 
 export function Badge({ label, color }: { label: string; color: string }) {
   return (
     <View style={{ backgroundColor: alpha(color, 0.16), borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 }}>
-      <Txt variant="caption" weight="700" color={color} style={{ fontSize: 10.5, letterSpacing: 0.4 }}>{label}</Txt>
+      <Txt variant="caption" weight="600" color={color} style={{ fontSize: 12 }}>{label}</Txt>
     </View>
   );
 }
@@ -323,22 +323,20 @@ export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, gap: 12 },
   card: {
-    backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong, overflow: 'hidden',
+    backgroundColor: colors.surface, borderRadius: radius.lg, overflow: 'hidden',
   },
   button: {
-    height: 52, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    height: 50, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     paddingHorizontal: 18,
   },
   segmented: {
-    flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 12, padding: 3,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong,
+    flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 9, padding: 2,
   },
-  segment: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 9 },
-  segmentThumb: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 9, backgroundColor: colors.surface3 },
+  segment: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 7 },
+  segmentThumb: { position: 'absolute', top: 2, bottom: 2, left: 2, borderRadius: 7, backgroundColor: colors.surface3 },
   chip: {
-    paddingHorizontal: 15, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong,
+    paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.surface,
   },
   iconBtn: {
     width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center',

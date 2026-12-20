@@ -56,7 +56,7 @@ export default function Accueil() {
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 22 }}>
         <View style={{ flex: 1 }}>
           <Txt variant="callout" muted>{longDate(today)}</Txt>
-          <Txt variant="largeTitle">{greeting()}, {profile?.pseudo || student?.prenom}</Txt>
+          <Txt variant="largeTitle" size={28} numberOfLines={1}>{greeting()}, {profile?.pseudo || student?.prenom}</Txt>
         </View>
         <Pressable onPress={() => router.push('/messages')} hitSlop={6} style={{ marginRight: 12 }}>
           <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
@@ -127,17 +127,15 @@ export default function Accueil() {
 
       {/* Oris cours */}
       <FadeIn delay={170}>
-        <Card onPress={() => router.push('/cours')} style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: alpha(accent, 0.12), borderColor: alpha(accent, 0.35) }}>
-          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="sparkles" size={20} color="#fff" />
-          </View>
+        <Card onPress={() => router.push('/cours')} style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <Icon name="cards" size={22} color={accent} />
           <View style={{ flex: 1 }}>
-            <Txt variant="headline">Oris cours</Txt>
+            <Txt variant="headline">Fiches de révision</Txt>
             <Txt variant="callout" muted numberOfLines={1}>
-              {tests.length ? `Contrôle de ${tests[0].subject} : fais ta fiche` : 'Transforme ton cours en fiche de révision'}
+              {tests.length ? `Contrôle de ${tests[0].subject} à préparer` : 'Photo, PDF ou texte de ton cours'}
             </Txt>
           </View>
-          <Icon name="chevronRight" size={16} color={accent} />
+          <Icon name="chevronRight" size={16} color={colors.faint} />
         </Card>
       </FadeIn>
 
@@ -207,11 +205,9 @@ function Stat({ icon, label, value, hint, onPress }: {
   const { accent } = useSession();
   return (
     <Card onPress={onPress} style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: alpha(accent, 0.16), alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={icon} size={16} color={accent} />
-        </View>
-        <Txt variant="callout" muted weight="500">{label}</Txt>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+        <Icon name={icon} size={17} color={accent} />
+        <Txt variant="callout" weight="600">{label}</Txt>
       </View>
       {value == null ? <Skeleton width={40} height={28} style={{ marginTop: 12 }} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10 }}>

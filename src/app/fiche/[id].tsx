@@ -61,11 +61,12 @@ export default function FicheScreen() {
             <>
               <FadeIn>
                 {nouvelle ? (
-                  <View style={{ alignSelf: 'flex-start', marginBottom: 10 }}>
-                    <Badge label="✓ FICHE CRÉÉE ET RANGÉE DANS MES FICHES" color={colors.good} />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+                    <Icon name="check" size={15} color={colors.good} />
+                    <Txt variant="caption" color={colors.good}>Enregistrée dans Mes fiches</Txt>
                   </View>
                 ) : null}
-                <Txt variant="caption" weight="700" color={color}>{(f.subject || 'Perso').toUpperCase()}</Txt>
+                <Txt variant="callout" weight="600" color={color}>{f.subject || 'Perso'}</Txt>
                 <Txt variant="largeTitle" style={{ marginTop: 4 }}>{f.title}</Txt>
                 <Txt variant="callout" muted style={{ marginTop: 4 }}>{longDate(new Date(f.createdAt))}</Txt>
               </FadeIn>
@@ -86,10 +87,9 @@ export default function FicheScreen() {
 
               {f.summary ? (
                 <FadeIn delay={d()}>
-                  <Card style={{ marginTop: 16, backgroundColor: alpha(color, 0.1), borderColor: alpha(color, 0.3) }}>
-                    <Txt variant="overline" color={color}>En bref</Txt>
-                    <Txt variant="body" style={{ marginTop: 6, lineHeight: 22 }}>{f.summary}</Txt>
-                  </Card>
+                  <View style={{ marginTop: 18, paddingLeft: 14, borderLeftWidth: 3, borderLeftColor: color }}>
+                    <Txt variant="body" style={{ lineHeight: 24 }}>{f.summary}</Txt>
+                  </View>
                 </FadeIn>
               ) : null}
 

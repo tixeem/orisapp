@@ -105,7 +105,7 @@ export default function Devoirs() {
                       <View style={{ flex: 1, gap: 4, opacity: h.done ? 0.5 : 1 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           <Txt variant="headline" style={{ flexShrink: 1, textDecorationLine: h.done ? 'line-through' : 'none' }}>{h.subject}</Txt>
-                          {h.isTest ? <Badge label="CONTRÔLE" color={colors.warn} /> : null}
+                          {h.isTest ? <Badge label="Contrôle" color={colors.warn} /> : null}
                         </View>
                         <Txt variant="callout" muted numberOfLines={open === h.id ? undefined : 2} style={{ lineHeight: 20 }}>
                           {h.content || 'Aucun détail.'}

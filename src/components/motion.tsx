@@ -12,8 +12,11 @@ const OUTER = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'widt
 let reduceMotion = false;
 AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { reduceMotion = v; }).catch(() => {});
 
-/** Apparition en fondu + glissement vers le haut, avec un délai optionnel (effet « cascade »). */
-export function FadeIn({ children, delay = 0, distance = 14, style }: {
+/**
+ * Apparition en fondu court, sans glissement ni effet cascade
+ * (les délais sont ignorés : l'interface ne doit pas « s'animer » toute seule).
+ */
+export function FadeIn({ children, style }: {
   children: React.ReactNode; delay?: number; distance?: number; style?: StyleProp<ViewStyle>;
 }) {
   const v = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
@@ -21,17 +24,15 @@ export function FadeIn({ children, delay = 0, distance = 14, style }: {
     if (reduceMotion) return;
     Animated.timing(v, {
       toValue: 1,
-      duration: 420,
-      delay: Math.min(delay, 600),
-      easing: Easing.out(Easing.cubic),
+      duration: 180,
+      easing: Easing.out(Easing.quad),
       useNativeDriver: true,
     }).start();
-  }, [v, delay]);
+  }, [v]);
   return (
     <Animated.View
       style={[style, {
         opacity: v,
-        transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] }) }],
       }]}
     >
       {children}

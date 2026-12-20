@@ -2,8 +2,8 @@ import { BlurView } from 'expo-blur';
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/tabs';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../../components/Icon';
 import { useSession } from '../../store/session';
@@ -17,27 +17,12 @@ const TABS: { name: string; label: string; icon: IconName }[] = [
   { name: 'planning', label: 'Planning', icon: 'calendar' },
 ];
 
+/** Barre d'onglets façon iOS : pleine largeur, floutée, filet en haut. */
 function TabBar({ index, onSelect }: { index: number; onSelect: (i: number) => void }) {
   const { accent } = useSession();
   const insets = useSafeAreaInsets();
-  const [w, setW] = useState(0);
-  const x = useRef(new Animated.Value(index)).current;
-  useEffect(() => {
-    Animated.spring(x, { toValue: index, useNativeDriver: true, speed: 16, bounciness: 7 }).start();
-  }, [index, x]);
-  const itemW = w / TABS.length;
-
   const content = (
-    <View style={s.row} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      {w > 0 ? (
-        <Animated.View
-          style={[s.indicator, {
-            width: itemW - 12,
-            backgroundColor: alpha(accent, 0.16),
-            transform: [{ translateX: Animated.add(Animated.multiply(x, itemW), 6) }],
-          }]}
-        />
-      ) : null}
+    <View style={[s.row, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {TABS.map((tab, i) => {
         const focused = i === index;
         return (
@@ -45,27 +30,26 @@ function TabBar({ index, onSelect }: { index: number; onSelect: (i: number) => v
             key={tab.name}
             style={s.item}
             onPress={() => {
-              if (Platform.OS === 'ios') Haptics.selectionAsync().catch(() => {});
+              if (Platform.OS === 'ios' && !focused) Haptics.selectionAsync().catch(() => {});
               onSelect(i);
             }}
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
             accessibilityLabel={tab.label}
           >
-            <Icon name={tab.icon} color={focused ? accent : colors.muted} size={22} strokeWidth={focused ? 2.2 : 1.9} />
-            <Text style={[s.label, { color: focused ? colors.text : colors.muted }]}>{tab.label}</Text>
+            <Icon name={tab.icon} color={focused ? accent : colors.faint} size={25} strokeWidth={focused ? 2.1 : 1.8} />
+            <Text style={[s.label, { color: focused ? accent : colors.faint }]}>{tab.label}</Text>
           </Pressable>
         );
       })}
     </View>
   );
-
   return (
-    <View style={[s.wrap, { bottom: Math.max(insets.bottom - 6, 10) }]}>
+    <View style={s.wrap}>
       {Platform.OS === 'ios' ? (
-        <BlurView tint="systemChromeMaterialDark" intensity={90} style={s.blur}>{content}</BlurView>
+        <BlurView tint="systemChromeMaterialDark" intensity={100}>{content}</BlurView>
       ) : (
-        <View style={[s.blur, { backgroundColor: alpha(colors.surface, 0.97) }]}>{content}</View>
+        <View style={{ backgroundColor: alpha(colors.surface, 0.98) }}>{content}</View>
       )}
     </View>
   );
@@ -102,14 +86,10 @@ export default function TabsLayout() {
 
 const s = StyleSheet.create({
   wrap: {
-    position: 'absolute', left: 12, right: 12, borderRadius: 30,
-    shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 14,
+    position: 'absolute', left: 0, right: 0, bottom: 0,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderStrong,
   },
-  blur: {
-    borderRadius: 30, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong,
-  },
-  row: { flexDirection: 'row', paddingVertical: 8 },
-  indicator: { position: 'absolute', top: 5, bottom: 5, left: 0, borderRadius: 22 },
-  item: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 3 },
-  label: { fontSize: 10.5, fontWeight: '600' },
+  row: { flexDirection: 'row', paddingTop: 7 },
+  item: { flex: 1, alignItems: 'center', gap: 2 },
+  label: { fontSize: 10, fontWeight: '500', letterSpacing: 0.1 },
 });

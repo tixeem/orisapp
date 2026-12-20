@@ -106,8 +106,8 @@ export default function Matiere() {
                     <View style={{ flex: 1, gap: 2 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <Txt variant="headline" numberOfLines={1} style={{ flexShrink: 1 }}>{g.title}</Txt>
-                        {g.simulated ? <Badge label="SIMULÉE" color={accent} /> : null}
-                        {!g.significant ? <Badge label="NON COMPTÉE" color={colors.muted} /> : null}
+                        {g.simulated ? <Badge label="Simulée" color={accent} /> : null}
+                        {!g.significant ? <Badge label="Non comptée" color={colors.muted} /> : null}
                       </View>
                       <Txt variant="caption" muted num style={{ fontWeight: '400' }}>
                         {g.simulated ? 'Simulation' : shortDate(parseYmd(g.date))} · Coef. {formatAvg(g.coef, g.coef % 1 ? 1 : 0)}

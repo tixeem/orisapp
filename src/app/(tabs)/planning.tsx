@@ -68,7 +68,7 @@ export default function Planning() {
                       <Txt variant="headline" style={{ flexShrink: 1, textDecorationLine: l.cancelled ? 'line-through' : 'none' }}>
                         {holiday ? l.label || 'Congés' : l.subject}
                       </Txt>
-                      {l.cancelled ? <Badge label="ANNULÉ" color={colors.bad} /> : null}
+                      {l.cancelled ? <Badge label="Annulé" color={colors.bad} /> : null}
                     </View>
                     {!holiday ? (
                       <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>

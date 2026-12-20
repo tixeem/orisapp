@@ -1,52 +1,54 @@
 import type { TextStyle } from 'react-native';
 
 export const ACCENTS = {
-  indigo: '#6D7CFF',
-  violet: '#9B7BFF',
-  ocean: '#3FA2F6',
-  menthe: '#2BC9A4',
-  corail: '#FF7369',
+  indigo: '#3D7BFA',
+  violet: '#8E7CF0',
+  ocean: '#2CB5C8',
+  menthe: '#34C77B',
+  corail: '#F2545B',
 } as const;
 
 export type AccentName = keyof typeof ACCENTS;
 
 export const ACCENT_LABELS: Record<AccentName, string> = {
-  indigo: 'Indigo',
+  indigo: 'Encre',
   violet: 'Violet',
-  ocean: 'Océan',
-  menthe: 'Menthe',
-  corail: 'Corail',
+  ocean: 'Sarcelle',
+  menthe: 'Vert',
+  corail: 'Rouge',
 };
 
+/** Couleurs système iOS (mode sombre, listes groupées). */
 export const colors = {
-  bg: '#080B16',
-  surface: '#10152A',
-  surface2: '#171D35',
-  surface3: '#1F2643',
-  border: '#FFFFFF12',
-  borderStrong: '#FFFFFF1F',
-  text: '#F3F5FB',
-  muted: '#8B93AD',
-  faint: '#555E7A',
-  good: '#34D399',
-  warn: '#FBBF24',
-  bad: '#F87171',
+  bg: '#000000',
+  surface: '#1C1C1E',
+  surface2: '#2C2C2E',
+  surface3: '#3A3A3C',
+  border: '#FFFFFF14',
+  borderStrong: '#38383A',
+  text: '#FFFFFF',
+  muted: '#98989F',
+  faint: '#636366',
+  good: '#30D158',
+  warn: '#FF9F0A',
+  bad: '#FF453A',
 };
 
-export const radius = { sm: 10, md: 14, lg: 20, pill: 999 };
+export const radius = { sm: 8, md: 12, lg: 14, pill: 999 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 
 /** Échelle typographique. */
 export const type = {
-  display: { fontSize: 44, fontWeight: '700', letterSpacing: -1.6 },
-  largeTitle: { fontSize: 30, fontWeight: '700', letterSpacing: -0.8 },
-  title: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
-  headline: { fontSize: 16, fontWeight: '600', letterSpacing: -0.1 },
-  body: { fontSize: 15, fontWeight: '400' },
-  callout: { fontSize: 14, fontWeight: '400' },
-  caption: { fontSize: 12, fontWeight: '500' },
-  overline: { fontSize: 11, fontWeight: '600', letterSpacing: 1.1, textTransform: 'uppercase' },
+  display: { fontSize: 48, fontWeight: '600', letterSpacing: -1.2 },
+  largeTitle: { fontSize: 34, fontWeight: '700', letterSpacing: 0.3 },
+  title: { fontSize: 22, fontWeight: '700', letterSpacing: 0.2 },
+  headline: { fontSize: 17, fontWeight: '600', letterSpacing: -0.4 },
+  body: { fontSize: 17, fontWeight: '400', letterSpacing: -0.4 },
+  callout: { fontSize: 15, fontWeight: '400', letterSpacing: -0.2 },
+  caption: { fontSize: 13, fontWeight: '400' },
+  /** En-tête de groupe, en minuscules (pas de capitales espacées). */
+  overline: { fontSize: 15, fontWeight: '600', letterSpacing: -0.2 },
 } satisfies Record<string, TextStyle>;
 
 export type TypeName = keyof typeof type;
@@ -78,7 +80,7 @@ export function initials(name: string): string {
 
 /** Couleur stable dérivée d'un texte (pour les avatars d'expéditeurs, matières…). */
 export function hashColor(s: string): string {
-  const palette = ['#6D7CFF', '#9B7BFF', '#3FA2F6', '#2BC9A4', '#FF7369', '#F59E0B', '#EC4899', '#14B8A6'];
+  const palette = ['#5E9BFF', '#A08CFF', '#4FC3D9', '#5FD08A', '#FF8A65', '#F5B841', '#F27BA6', '#8FB3D9'];
   let h = 0;
   for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return palette[h % palette.length];
