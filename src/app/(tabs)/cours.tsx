@@ -1,9 +1,10 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { GeminiError, generateFiche } from '../../api/gemini';
 import type { CoursSource, GeneratedFiche } from '../../api/types';
 import { Icon, IconName } from '../../components/Icon';
@@ -20,6 +21,23 @@ type Tab = 'creer' | 'fiches';
 type Level = 'courte' | 'complete';
 
 const MAX_BYTES = 15 * 1024 * 1024;
+/** Côté le plus long d'une photo envoyée à Gemini : assez pour lire un cahier, sans dépasser la taille maximale d'envoi. */
+const MAX_SIDE = 1600;
+
+/**
+ * Réduit la photo et la convertit en JPEG (les photos d'iPhone sont souvent en HEIC
+ * et pèsent plusieurs Mo, ce qui fait échouer l'envoi à Gemini).
+ */
+async function prepareImage(a: ImagePicker.ImagePickerAsset): Promise<{ kind: 'image'; mimeType: string; base64: string; uri: string }> {
+  const landscape = (a.width ?? 0) >= (a.height ?? 0);
+  const big = Math.max(a.width ?? 0, a.height ?? 0) > MAX_SIDE || !a.width;
+  const ctx = ImageManipulator.manipulate(a.uri);
+  if (big) ctx.resize(landscape ? { width: MAX_SIDE } : { height: MAX_SIDE });
+  const img = await ctx.renderAsync();
+  const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
+  if (!out.base64) throw new Error('photo');
+  return { kind: 'image', mimeType: 'image/jpeg', base64: out.base64.replace(/^data:[^,]*,/, ''), uri: out.uri };
+}
 
 export default function Cours() {
   const { student, api } = useSession();
@@ -34,6 +52,7 @@ export default function Cours() {
   const [subject, setSubject] = useState('');
   const [level, setLevel] = useState<Level>('complete');
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useFocusEffect(
@@ -54,11 +73,11 @@ export default function Cours() {
   }, [api]);
 
   const files = sources.filter((s): s is Extract<CoursSource, { kind: 'image' | 'pdf' }> => s.kind !== 'text');
-  const ready = files.length > 0 || text.trim().length > 20;
+  const ready = files.length > 0 || text.trim().length >= 10;
 
   async function addPhotos(camera: boolean) {
     setError(null);
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.5, base64: true };
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
     let r: ImagePicker.ImagePickerResult;
     if (camera) {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -68,17 +87,19 @@ export default function Cours() {
       r = await ImagePicker.launchImageLibraryAsync({ ...opts, allowsMultipleSelection: true, selectionLimit: 10, orderedSelection: true });
     }
     if (r.canceled) return;
-    const imgs = r.assets
-      .filter((a) => a.base64)
-      .map<CoursSource>((a, i) => ({
-        kind: 'image',
-        mimeType: a.mimeType ?? 'image/jpeg',
-        base64: a.base64!,
-        name: a.fileName ?? `Photo ${files.length + i + 1}`,
-        uri: a.uri,
-      }));
-    animateLayout();
-    setSources((s) => [...s, ...imgs].slice(0, 12));
+    setPreparing(true);
+    try {
+      const imgs: CoursSource[] = [];
+      for (const [i, a] of r.assets.entries()) {
+        imgs.push({ ...(await prepareImage(a)), name: a.fileName ?? `Photo ${files.length + i + 1}` });
+      }
+      animateLayout();
+      setSources((s) => [...s, ...imgs].slice(0, 12));
+    } catch {
+      setError("Impossible de lire cette photo. Essaie avec une autre ou fais une capture d'écran.");
+    } finally {
+      setPreparing(false);
+    }
   }
 
   async function addPdf() {
@@ -157,6 +178,12 @@ export default function Cours() {
               <SourceBtn icon="text" label="Texte" active={showText} onPress={() => { animateLayout(); setShowText((v) => !v); }} delay={150} />
             </View>
 
+            {preparing ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}>
+                <ActivityIndicator color={colors.muted} />
+                <Txt variant="callout" muted>Préparation des photos…</Txt>
+              </View>
+            ) : null}
             {files.length ? (
               <FadeIn>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
@@ -233,7 +260,7 @@ export default function Cours() {
 
             <Button
               label="Rédiger la fiche"
-              disabled={!ready}
+              disabled={!ready || preparing}
               onPress={create}
               style={{ marginTop: 22 }}
             />

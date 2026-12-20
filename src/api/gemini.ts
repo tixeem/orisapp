@@ -58,9 +58,9 @@ function toError(status: number, json: Json): GeminiError {
     return new GeminiError(401, "Ta clé Gemini est refusée. Crée-en une nouvelle sur Google AI Studio.");
   }
   if (status === 429) return new GeminiError(429, 'Limite gratuite de Gemini atteinte. Réessaie dans une minute.');
-  if (status === 413) return new GeminiError(413, 'Ton cours est trop lourd. Essaie avec moins de photos ou un PDF plus court.');
+  if (status === 413 || /payload size|too large/i.test(msg)) return new GeminiError(413, 'Ton cours est trop lourd. Essaie avec moins de photos ou un PDF plus court.');
   if (status >= 500) return new GeminiError(status, 'Gemini est momentanément indisponible. Réessaie dans un instant.');
-  return new GeminiError(status, msg ? `Gemini : ${msg}` : `Erreur Gemini (${status}).`);
+  return new GeminiError(status, msg ? `Gemini (${status}) : ${msg}` : `Erreur Gemini (${status}).`);
 }
 
 /** Vérifie qu'une clé fonctionne (sans consommer de quota de génération). */
@@ -138,11 +138,19 @@ export async function generateFiche(
   }
   parts.push({ text: PROMPT(opts) });
 
+  // Gemini refuse les envois de plus de 20 Mo : on prévient avant d'envoyer.
+  const size = parts.reduce((n, p) => n + (p.inlineData?.data?.length ?? p.text?.length ?? 0), 0);
+  if (size > 18 * 1024 * 1024) {
+    throw new GeminiError(413, 'Ton cours est trop lourd pour Gemini. Enlève quelques photos ou coupe le PDF en plusieurs parties.');
+  }
+
   const models = await listModels(key);
   let last: GeminiError | null = null;
-  // On tente le meilleur modèle, puis les suivants si le quota gratuit de l'un est épuisé.
-  for (const model of models.slice(0, 3)) {
+  // On tente le meilleur modèle, puis les suivants s'il échoue (quota gratuit épuisé, modèle indisponible…).
+  for (const model of models.slice(0, 4)) {
     let res: Response;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 120_000);
     try {
       res = await fetch(`${BASE}/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
         method: 'POST',
@@ -151,15 +159,23 @@ export async function generateFiche(
           contents: [{ role: 'user', parts }],
           generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
         }),
+        signal: ctrl.signal,
       });
     } catch {
+      clearTimeout(timer);
+      if (ctrl.signal.aborted) {
+        last = new GeminiError(408, 'Gemini met trop de temps à répondre. Réessaie avec moins de pages.');
+        continue;
+      }
       throw new GeminiError(-1, 'Impossible de joindre Gemini. Vérifie ta connexion.');
     }
+    clearTimeout(timer);
     const json: Json = await res.json().catch(() => ({}));
     if (!res.ok) {
       last = toError(res.status, json);
-      if (res.status === 429 || res.status === 404 || res.status >= 500) continue;
-      throw last;
+      // Clé refusée ou envoi trop gros : inutile d'essayer un autre modèle.
+      if (last.status === 401 || last.status === 413) throw last;
+      continue;
     }
     const cand = json.candidates?.[0];
     const text = arr<Json>(cand?.content?.parts)
@@ -173,7 +189,11 @@ export async function generateFiche(
       last = new GeminiError(0, "Gemini n'a rien répondu. Réessaie.");
       continue;
     }
-    return normalize(parseJson(text));
+    try {
+      return normalize(parseJson(text));
+    } catch (e) {
+      last = e instanceof GeminiError ? e : new GeminiError(0, 'Gemini a renvoyé une fiche incomplète. Réessaie.');
+    }
   }
   throw last ?? new GeminiError(0, 'Gemini est indisponible.');
 }
