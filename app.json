@@ -45,6 +45,9 @@
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#080B16"
+    },
+    "runtimeVersion": {
+      "policy": "sdkVersion"
     }
   }
 }
