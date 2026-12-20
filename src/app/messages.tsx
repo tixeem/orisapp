@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon';
 import { Card, Divider, Empty, ErrorBox, Monogram, Screen, Segmented, SkeletonList, Txt } from '../components/ui';
 import { useLoader } from '../hooks/useLoader';
 import { useSession } from '../store/session';
-import { colors, radius } from '../theme';
+import { colors, radius, textOn } from '../theme';
 import { MONTHS_SHORT, parseYmd, sameDay } from '../utils/date';
 import { Input } from '../components/KeyboardDone';
 import { animateLayout } from '../components/motion';
@@ -60,7 +60,7 @@ export default function Messages() {
           hitSlop={6}
           style={({ pressed }) => [s.compose, { backgroundColor: accent, opacity: pressed ? 0.7 : 1 }]}
         >
-          <Icon name="compose" size={19} color="#fff" />
+          <Icon name="compose" size={19} color={textOn(accent)} />
         </Pressable>
       }
     >

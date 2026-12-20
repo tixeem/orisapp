@@ -12,7 +12,7 @@ import { animateLayout } from '../components/motion';
 import { Button, Divider, ErrorBox, IconButton, Monogram, Txt } from '../components/ui';
 import { useLoader } from '../hooks/useLoader';
 import { useSession } from '../store/session';
-import { alpha, colors, radius } from '../theme';
+import { alpha, colors, radius, textOn } from '../theme';
 
 export default function NouveauMessage() {
   const insets = useSafeAreaInsets();
@@ -87,7 +87,7 @@ export default function NouveauMessage() {
           accessibilityLabel="Envoyer"
           style={[s.send, { backgroundColor: canSend ? accent : colors.surface2 }]}
         >
-          {sending ? <ActivityIndicator color="#fff" size="small" /> : <Icon name="send" size={17} color={canSend ? '#fff' : colors.faint} />}
+          {sending ? <ActivityIndicator color={textOn(accent)} size="small" /> : <Icon name="send" size={17} color={canSend ? textOn(accent) : colors.faint} />}
         </Pressable>
       </View>
 
@@ -143,7 +143,7 @@ export default function NouveauMessage() {
                             <Txt variant="caption" muted numberOfLines={1} style={{ fontWeight: '400' }}>{c.detail}</Txt>
                           </View>
                           <View style={[s.radio, on && { backgroundColor: accent, borderColor: accent }]}>
-                            {on ? <Icon name="check" size={13} color="#fff" strokeWidth={3} /> : null}
+                            {on ? <Icon name="check" size={13} color={textOn(accent)} strokeWidth={3} /> : null}
                           </View>
                         </Pressable>
                       </View>

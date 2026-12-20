@@ -6,14 +6,16 @@ import {
   answerDoubleAuth, DoubleAuthKey, EDClient, EDError, login, LoginNeeds2FA,
 } from '../api/ecoledirecte';
 import type { Student } from '../api/types';
-import { ACCENTS, AccentName } from '../theme';
+import { accentOf, AccentName } from '../theme';
 import type { HomeSection } from './home';
 
 export type Profile = {
   pseudo: string;
   avatarUri: string | null;
   objectif: number;
-  accent: AccentName;
+  accent: AccentName | 'custom';
+  /** Couleur choisie par l'élève (#RRGGBB) quand accent vaut 'custom'. */
+  customAccent?: string;
   /** Notes masquées jusqu'à un appui. */
   hideGrades?: boolean;
   /** Ordre et visibilité des blocs de l'accueil. */
@@ -157,7 +159,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     student,
     students,
     profile,
-    accent: ACCENTS[profile?.accent ?? 'indigo'] ?? ACCENTS.indigo,
+    accent: accentOf(profile),
     api,
     async signIn(identifiant, motdepasse) {
       const saved = await secure.get(CREDS_KEY);

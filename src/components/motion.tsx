@@ -8,6 +8,7 @@ import {
   AccessibilityInfo, Animated, Easing, LayoutAnimation, PanResponder, Platform, Pressable, PressableProps, StyleProp, StyleSheet, UIManager, View, ViewStyle,
 } from 'react-native';
 import { Icon } from './Icon';
+import { textOn } from '../theme';
 
 /** Propriétés de placement qui doivent s'appliquer au conteneur cliquable, pas au contenu. */
 const OUTER = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'width', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical', 'position', 'top', 'left', 'right', 'bottom'] as const;
@@ -54,7 +55,7 @@ export function Check({ checked, color, size = 24 }: { checked: boolean; color: 
           transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],
         }}
       >
-        <Icon name="check" size={size * 0.55} color="#fff" strokeWidth={3} />
+        <Icon name="check" size={size * 0.55} color={textOn(color)} strokeWidth={3} />
       </Animated.View>
     </View>
   );

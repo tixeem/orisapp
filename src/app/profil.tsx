@@ -1,12 +1,16 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Animated, Alert, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ColorPicker } from '../components/ColorPicker';
 import { Icon } from '../components/Icon';
+import { animateLayout } from '../components/motion';
+import { Toggle } from '../components/Toggle';
 import { Button, Card, Divider, IconButton, ListRow, Monogram, SectionTitle, Txt } from '../components/ui';
 import { DEFAULT_PROFILE, Profile, useSession } from '../store/session';
-import { ACCENT_LABELS, ACCENTS, AccentName, colors } from '../theme';
+import { ACCENT_LABELS, ACCENTS, AccentName, accentOf, colors, textOn } from '../theme';
 import { formatAvg } from '../utils/text';
 import { Input } from '../components/KeyboardDone';
 
@@ -26,7 +30,7 @@ export default function ProfilScreen() {
   }, [profile, student]);
 
   if (!student || !p) return null;
-  const accent = ACCENTS[p.accent] ?? ACCENTS.indigo;
+  const accent = accentOf(p);
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
 
   async function pickPhoto() {
@@ -79,7 +83,7 @@ export default function ProfilScreen() {
             <Monogram name={name} size={104} color={accent} />
           )}
           <View style={[s.cameraBadge, { backgroundColor: accent }]}>
-            <Icon name="camera" size={16} color="#fff" />
+            <Icon name="camera" size={16} color={textOn(accent)} />
           </View>
         </Pressable>
         <Txt variant="title" style={{ marginTop: 14 }}>{name}</Txt>
@@ -115,16 +119,46 @@ export default function ProfilScreen() {
       </Card>
 
       <SectionTitle>Couleur de l'application</SectionTitle>
-      <Card style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        {(Object.keys(ACCENTS) as AccentName[]).map((k) => {
-          const active = p.accent === k;
-          return (
-            <Pressable key={k} onPress={() => set('accent', k)} style={{ alignItems: 'center', gap: 6 }}>
-              <Swatch color={ACCENTS[k]} active={active} />
-              <Txt variant="caption" color={active ? colors.text : colors.muted}>{ACCENT_LABELS[k]}</Txt>
-            </Pressable>
-          );
-        })}
+      <Card>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          {(Object.keys(ACCENTS) as AccentName[]).map((k) => {
+            const active = p.accent === k;
+            return (
+              <Pressable key={k} onPress={() => { animateLayout(220); set('accent', k); }} style={{ alignItems: 'center', gap: 6 }}>
+                <Swatch color={ACCENTS[k]} active={active} />
+                <Txt variant="caption" color={active ? colors.text : colors.muted}>{ACCENT_LABELS[k]}</Txt>
+              </Pressable>
+            );
+          })}
+          <Pressable
+            onPress={() => {
+              animateLayout(260);
+              setP({ ...p, accent: 'custom', customAccent: p.customAccent ?? '#FF8E3C' });
+            }}
+            style={{ alignItems: 'center', gap: 6 }}
+          >
+            {p.customAccent ? (
+              <Swatch color={p.customAccent} active={p.accent === 'custom'} />
+            ) : (
+              <View style={s.colorRing}>
+                <LinearGradient
+                  colors={['#FF5E5E', '#FFC93C', '#3DDC84', '#3DB8FF', '#A066FF']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={[s.color, { transform: [{ scale: 0.86 }] }]}
+                >
+                  <Icon name="plus" color="#fff" size={18} strokeWidth={3} />
+                </LinearGradient>
+              </View>
+            )}
+            <Txt variant="caption" color={p.accent === 'custom' ? colors.text : colors.muted}>Perso</Txt>
+          </Pressable>
+        </View>
+        {p.accent === 'custom' ? (
+          <View style={{ marginTop: 18, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderStrong }}>
+            <ColorPicker value={p.customAccent ?? '#FF8E3C'} onChange={(c) => setP((cur) => (cur ? { ...cur, accent: 'custom', customAccent: c } : cur))} />
+          </View>
+        ) : null}
       </Card>
 
       {students.length > 1 ? (
@@ -162,13 +196,13 @@ export default function ProfilScreen() {
       <SectionTitle>Confidentialité</SectionTitle>
       <Card padded={false}>
         <ListRow icon="eyeOff" label="Cacher les notes">
-          <Switch
+          <Toggle
             value={!!p.hideGrades}
-            onValueChange={(v) => {
+            color={accent}
+            onChange={(v) => {
               set('hideGrades', v);
-              if (profile) saveProfile({ ...profile, hideGrades: v });
+              saveProfile({ ...(profile ?? p), hideGrades: v });
             }}
-            trackColor={{ true: accent, false: colors.surface3 }}
           />
         </ListRow>
       </Card>
@@ -212,7 +246,7 @@ function Swatch({ color, active }: { color: string; active: boolean }) {
     <View style={[s.colorRing, active && { borderColor: color }]}>
       <Animated.View style={[s.color, { backgroundColor: color, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] }]}>
         <Animated.View style={{ opacity: v, transform: [{ scale: v }] }}>
-          <Icon name="check" color="#fff" size={16} strokeWidth={3} />
+          <Icon name="check" color={textOn(color)} size={16} strokeWidth={3} />
         </Animated.View>
       </Animated.View>
     </View>

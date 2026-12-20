@@ -4,7 +4,7 @@ import {
   TextStyle, View, ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { alpha, colors, hashColor, initials, radius, type, TypeName } from '../theme';
+import { alpha, colors, textOn, hashColor, initials, radius, type, TypeName } from '../theme';
 import { useSession } from '../store/session';
 import { Icon, IconName } from './Icon';
 import { FadeIn, PressScale } from './motion';
@@ -185,7 +185,8 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
 }) {
   const { accent } = useSession();
   const bg = variant === 'primary' ? accent : variant === 'danger' ? alpha(colors.bad, 0.12) : colors.surface2;
-  const fg = variant === 'primary' ? '#fff' : variant === 'danger' ? colors.bad : colors.text;
+  const custom = StyleSheet.flatten(style)?.backgroundColor;
+  const fg = variant === 'primary' ? textOn(typeof custom === 'string' ? custom : accent) : variant === 'danger' ? colors.bad : colors.text;
   return (
     <PressScale
       onPress={onPress}

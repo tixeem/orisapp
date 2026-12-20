@@ -9,7 +9,7 @@ import { FadeIn } from '../components/motion';
 import { Button, IconButton, Txt } from '../components/ui';
 import { getGeminiKey, setGeminiKey } from '../store/cours';
 import { useSession } from '../store/session';
-import { alpha, colors, radius } from '../theme';
+import { alpha, colors, radius, textOn } from '../theme';
 import { Input } from '../components/KeyboardDone';
 
 export default function GeminiSetup() {
@@ -82,7 +82,7 @@ export default function GeminiSetup() {
           <FadeIn key={s} delay={80 + i * 60}>
             <View style={{ flexDirection: 'row', gap: 12, marginTop: 18 }}>
               <View style={[styles.num, { backgroundColor: accent }]}>
-                <Txt variant="callout" weight="700" color="#fff">{i + 1}</Txt>
+                <Txt variant="callout" weight="700" color={textOn(accent)}>{i + 1}</Txt>
               </View>
               <Txt variant="body" style={{ flex: 1, lineHeight: 21 }}>{s}</Txt>
             </View>

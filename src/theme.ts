@@ -10,6 +10,22 @@ export const ACCENTS = {
 
 export type AccentName = keyof typeof ACCENTS;
 
+/** Texte lisible (noir ou blanc) sur une couleur de fond #RRGGBB. */
+export function textOn(bg: string): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(bg);
+  if (!m) return '#fff';
+  const n = parseInt(m[1], 16);
+  const lin = (c: number) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return L > 0.45 ? '#000' : '#fff';
+}
+
+/** Couleur d'accent d'un profil (couleur prédéfinie ou personnalisée). */
+export function accentOf(p?: { accent?: string; customAccent?: string } | null): string {
+  if (p?.accent === 'custom' && p.customAccent && /^#[0-9a-f]{6}$/i.test(p.customAccent)) return p.customAccent;
+  return ACCENTS[(p?.accent ?? 'indigo') as AccentName] ?? ACCENTS.indigo;
+}
+
 export const ACCENT_LABELS: Record<AccentName, string> = {
   indigo: 'Encre',
   violet: 'Violet',

@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import React from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { animateLayout } from '../components/motion';
+import { Toggle } from '../components/Toggle';
 import { Button, Card, Divider, IconButton, Txt } from '../components/ui';
 import { DEFAULT_HOME, HOME_SECTIONS, HomeSection, normalizeHome } from '../store/home';
 import { DEFAULT_PROFILE, useSession } from '../store/session';
@@ -63,13 +64,9 @@ export default function AccueilReglages() {
                   </View>
                   <Arrow dir="up" disabled={i === 0} onPress={() => move(i, -1)} />
                   <Arrow dir="down" disabled={i === list.length - 1} onPress={() => move(i, 1)} />
-                  <Switch
-                    value={s.on}
-                    onValueChange={(v) => toggle(i, v)}
-                    disabled={s.on && visible <= 1}
-                    trackColor={{ true: accent, false: colors.surface3 }}
-                    style={{ marginLeft: 4 }}
-                  />
+                  <View style={{ marginLeft: 4 }}>
+                    <Toggle value={s.on} onChange={(v) => toggle(i, v)} disabled={s.on && visible <= 1} color={accent} />
+                  </View>
                 </View>
               </View>
             );
