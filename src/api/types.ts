@@ -82,3 +82,21 @@ export type MessageDetail = MessageSummary & {
   content: string;
   files: string[];
 };
+
+/** Contenu d'une séance de cours (ce que le prof a noté après le cours). */
+export type Seance = {
+  id: string;
+  date: string; // YYYY-MM-DD
+  subject: string;
+  teacher: string;
+  content: string;
+};
+
+/** Fiche écrite par l'élève. */
+export type MyFiche = {
+  id: string;
+  subject: string;
+  title: string;
+  body: string;
+  updatedAt: number;
+};

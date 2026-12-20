@@ -4,7 +4,8 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 export type IconName =
   | 'home' | 'chart' | 'book' | 'calendar' | 'mail' | 'check' | 'chevronLeft' | 'chevronRight'
   | 'settings' | 'logout' | 'plus' | 'alert' | 'clip' | 'trend' | 'target' | 'user' | 'close'
-  | 'eye' | 'eyeOff' | 'camera' | 'search' | 'lock' | 'clock' | 'pin' | 'shield' | 'users';
+  | 'eye' | 'eyeOff' | 'camera' | 'search' | 'lock' | 'clock' | 'pin' | 'shield' | 'users'
+  | 'cards' | 'sparkles' | 'edit' | 'trash' | 'bulb' | 'list' | 'refresh' | 'flip';
 
 type Props = { name: IconName; size?: number; color?: string; strokeWidth?: number };
 
@@ -119,6 +120,28 @@ export function Icon({ name, size = 22, color = '#fff', strokeWidth = 2 }: Props
           <Path {...p} d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6M15.5 6a3 3 0 0 1 0 6M17.5 14.6c1.6.5 2.7 2 3 4.4" />
         </>
       )}
+      {name === 'cards' && (
+        <>
+          <Rect {...p} x={3.5} y={7} width={13} height={13} rx={2.5} />
+          <Path {...p} d="M7.5 4h10a3 3 0 0 1 3 3v10" />
+        </>
+      )}
+      {name === 'sparkles' && (
+        <>
+          <Path {...p} d="M11 3.5 12.6 8a2 2 0 0 0 1.3 1.3l4.6 1.6-4.6 1.6a2 2 0 0 0-1.3 1.3L11 18.5l-1.6-4.6a2 2 0 0 0-1.3-1.3L3.5 11l4.6-1.6A2 2 0 0 0 9.4 8z" />
+          <Path {...p} d="M18.5 15.5v5M16 18h5" />
+        </>
+      )}
+      {name === 'edit' && <Path {...p} d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4" />}
+      {name === 'trash' && <Path {...p} d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />}
+      {name === 'bulb' && (
+        <>
+          <Path {...p} d="M9 17.5h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" />
+        </>
+      )}
+      {name === 'list' && <Path {...p} d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />}
+      {name === 'refresh' && <Path {...p} d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4" />}
+      {name === 'flip' && <Path {...p} d="M7 7h11l-3-3M17 17H6l3 3" />}
     </Svg>
   );
 }

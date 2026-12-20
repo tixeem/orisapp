@@ -19,6 +19,9 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="profil" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="fiche/[subject]" options={{ headerShown: true, title: '', headerBackTitle: 'Cours', headerTransparent: false }} />
+          <Stack.Screen name="revision" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />
+          <Stack.Screen name="ma-fiche" options={{ presentation: 'modal' }} />
           <Stack.Screen name="message/[id]" options={{ headerShown: true, title: 'Message', headerBackTitle: 'Retour' }} />
           <Stack.Screen name="matiere/[code]" options={{ headerShown: true, title: '', headerBackTitle: 'Notes' }} />
         </Stack>

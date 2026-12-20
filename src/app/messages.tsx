@@ -1,12 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Icon } from '../../components/Icon';
-import { Card, Divider, Empty, ErrorBox, Monogram, Screen, Segmented, SkeletonList, Txt } from '../../components/ui';
-import { useLoader } from '../../hooks/useLoader';
-import { useSession } from '../../store/session';
-import { colors, radius } from '../../theme';
-import { MONTHS_SHORT, parseYmd, sameDay } from '../../utils/date';
+import { Icon } from '../components/Icon';
+import { Card, Divider, Empty, ErrorBox, Monogram, Screen, Segmented, SkeletonList, Txt } from '../components/ui';
+import { useLoader } from '../hooks/useLoader';
+import { useSession } from '../store/session';
+import { colors, radius } from '../theme';
+import { MONTHS_SHORT, parseYmd, sameDay } from '../utils/date';
 
 type Filter = 'tous' | 'nonlus';
 
@@ -43,6 +43,7 @@ export default function Messages() {
 
   return (
     <Screen
+      onBack={() => router.back()}
       title="Messages"
       subtitle={data ? (unread ? `${unread} message${unread > 1 ? 's' : ''} non lu${unread > 1 ? 's' : ''}` : 'Tous tes messages sont lus') : undefined}
       refreshing={refreshing}

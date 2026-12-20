@@ -7,7 +7,7 @@
  * par aucun serveur tiers.
  */
 import type {
-  GradesData, Grade, Homework, Lesson, MessageDetail, MessageSummary, Period, Student, SubjectInfo,
+  GradesData, Grade, Homework, Lesson, MessageDetail, MessageSummary, Period, Seance, Student, SubjectInfo,
 } from './types';
 import { decodeBase64, htmlToText, parseFrNumber, prettyPerson, prettySubject } from '../utils/text';
 import { schoolYear } from '../utils/date';
@@ -313,6 +313,37 @@ export class EDClient {
       }
     });
     return list;
+  }
+
+  /**
+   * Contenus de séance entre deux dates (un appel par jour de classe, 4 à la fois).
+   * Sert à rédiger les fiches de révision.
+   */
+  async seances(days: string[]): Promise<Seance[]> {
+    const out: Seance[] = [];
+    let next = 0;
+    const worker = async () => {
+      while (next < days.length) {
+        const date = days[next++];
+        const data = await this.call(`/Eleves/${this.studentId}/cahierdetexte/${date}.awp`, 'verbe=get').catch(() => null);
+        for (const m of (data?.matieres ?? []) as Json[]) {
+          const parts = [m.contenuDeSeance?.contenu, m.aFaire?.contenuDeSeance?.contenu]
+            .map((c) => htmlToText(decodeBase64(c)))
+            .filter((c) => c.length > 0);
+          const content = [...new Set(parts)].join('\n');
+          if (!content) continue;
+          out.push({
+            id: `${date}-${m.id ?? m.codeMatiere}`,
+            date,
+            subject: prettySubject(m.matiere),
+            teacher: prettyPerson(m.nomProf?.replace(/^\s*par\s+/i, '')),
+            content,
+          });
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    return out.sort((a, b) => a.date.localeCompare(b.date));
   }
 
   async setHomeworkDone(id: number, done: boolean): Promise<void> {

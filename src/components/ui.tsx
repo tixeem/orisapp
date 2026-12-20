@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Animated, Image, Pressable, RefreshControl, ScrollView, StyleProp, StyleSheet, Text,
   TextStyle, View, ViewStyle,
@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alpha, colors, hashColor, initials, radius, type, TypeName } from '../theme';
 import { useSession } from '../store/session';
 import { Icon, IconName } from './Icon';
+import { FadeIn, PressScale } from './motion';
 
 /* ---------- Texte ---------- */
 
@@ -42,8 +43,10 @@ export function Txt({ children, style, variant = 'body', color, muted, num, numb
 /* ---------- Mise en page ---------- */
 
 export function Screen({
-  title, subtitle, right, children, refreshing, onRefresh, header = true,
+  title, subtitle, right, children, refreshing, onRefresh, header = true, onBack,
 }: {
+  /** Affiche un bouton retour au-dessus du titre. */
+  onBack?: () => void;
   title?: string;
   subtitle?: string;
   right?: React.ReactNode;
@@ -66,14 +69,19 @@ export function Screen({
       refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={accent} /> : undefined}
       keyboardShouldPersistTaps="handled"
     >
+      {onBack ? (
+        <View style={{ marginBottom: 10, alignSelf: 'flex-start' }}>
+          <IconButton icon="chevronLeft" onPress={onBack} />
+        </View>
+      ) : null}
       {title ? (
-        <View style={styles.header}>
+        <FadeIn style={styles.header} distance={8}>
           <View style={{ flex: 1 }}>
             <Txt variant="largeTitle">{title}</Txt>
             {subtitle ? <Txt variant="callout" muted style={{ marginTop: 2 }}>{subtitle}</Txt> : null}
           </View>
           {right}
-        </View>
+        </FadeIn>
       ) : null}
       {children}
     </ScrollView>
@@ -86,9 +94,9 @@ export function Card({ children, style, onPress, padded = true }: {
   const base = [styles.card, padded && { padding: 16 }, style];
   if (onPress) {
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => [...base, pressed && { transform: [{ scale: 0.985 }], opacity: 0.92 }]}>
+      <PressScale onPress={onPress} style={base} scaleTo={0.975}>
         {children}
-      </Pressable>
+      </PressScale>
     );
   }
   return <View style={base}>{children}</View>;
@@ -139,15 +147,10 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
   const bg = variant === 'primary' ? accent : variant === 'danger' ? alpha(colors.bad, 0.12) : colors.surface2;
   const fg = variant === 'primary' ? '#fff' : variant === 'danger' ? colors.bad : colors.text;
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: bg, opacity: disabled ? 0.45 : 1 },
-        pressed && { transform: [{ scale: 0.98 }], opacity: 0.9 },
-        style,
-      ]}
+      style={[styles.button, { backgroundColor: bg, opacity: disabled ? 0.45 : 1 }, style]}
     >
       {loading ? <ActivityIndicator color={fg} /> : (
         <>
@@ -155,20 +158,32 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
           <Text style={{ color: fg, fontSize: 16, fontWeight: '600' }}>{label}</Text>
         </>
       )}
-    </Pressable>
+    </PressScale>
   );
 }
 
-/** Contrôle segmenté pleine largeur. */
+/** Contrôle segmenté pleine largeur, avec une pastille qui glisse. */
 export function Segmented<T extends string>({ options, value, onChange }: {
   options: { value: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void;
 }) {
+  const [width, setWidth] = useState(0);
+  const index = Math.max(0, options.findIndex((o) => o.value === value));
+  const x = useRef(new Animated.Value(index)).current;
+  useEffect(() => {
+    Animated.spring(x, { toValue: index, useNativeDriver: true, speed: 18, bounciness: 4 }).start();
+  }, [index, x]);
+  const segW = width / options.length;
   return (
-    <View style={styles.segmented}>
+    <View style={styles.segmented} onLayout={(e) => setWidth(e.nativeEvent.layout.width - 6)}>
+      {width > 0 ? (
+        <Animated.View
+          style={[styles.segmentThumb, { width: segW, transform: [{ translateX: Animated.multiply(x, segW) }] }]}
+        />
+      ) : null}
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} style={[styles.segment, active && styles.segmentActive]}>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} style={styles.segment}>
             <Txt variant="callout" weight="600" color={active ? colors.text : colors.muted} numberOfLines={1}>
               {o.label}{o.count ? ` · ${o.count}` : ''}
             </Txt>
@@ -190,13 +205,13 @@ export function Chips<T extends string>({ options, value, onChange }: {
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <Pressable
+          <PressScale
             key={o.value}
             onPress={() => onChange(o.value)}
             style={[styles.chip, active && { backgroundColor: accent, borderColor: accent }]}
           >
             <Txt variant="callout" weight="600" color={active ? '#fff' : colors.muted}>{o.label}</Txt>
-          </Pressable>
+          </PressScale>
         );
       })}
       <View style={{ width: 12 }} />
@@ -290,6 +305,7 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
 
 export function Empty({ icon, title, text }: { icon: IconName; title: string; text?: string }) {
   return (
+    <FadeIn>
     <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 32 }}>
       <View style={[styles.center, { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface2, marginBottom: 6 }]}>
         <Icon name={icon} color={colors.muted} size={22} />
@@ -297,6 +313,7 @@ export function Empty({ icon, title, text }: { icon: IconName; title: string; te
       <Txt variant="headline">{title}</Txt>
       {text ? <Txt variant="callout" muted style={{ textAlign: 'center' }}>{text}</Txt> : null}
     </Card>
+    </FadeIn>
   );
 }
 
@@ -316,7 +333,7 @@ export const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong,
   },
   segment: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 9 },
-  segmentActive: { backgroundColor: colors.surface3 },
+  segmentThumb: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 9, backgroundColor: colors.surface3 },
   chip: {
     paddingHorizontal: 15, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong,

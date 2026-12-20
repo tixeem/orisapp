@@ -17,7 +17,7 @@ export type Profile = {
 
 type Creds = { identifiant: string; motdepasse: string; fa: DoubleAuthKey[]; studentId?: number };
 
-type Api = Pick<EDClient, 'grades' | 'homework' | 'setHomeworkDone' | 'timetable' | 'messages' | 'message'>;
+type Api = Pick<EDClient, 'grades' | 'homework' | 'setHomeworkDone' | 'timetable' | 'messages' | 'message' | 'seances'>;
 
 type State = {
   ready: boolean;
@@ -126,6 +126,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       timetable: (a, b) => run((c) => c.timetable(a, b)),
       messages: () => run((c) => c.messages()),
       message: (id) => run((c) => c.message(id)),
+      seances: (days) => run((c) => c.seances(days)),
     };
     // `student` dans les dépendances : les écrans rechargent quand on change d'élève.
     // eslint-disable-next-line react-hooks/exhaustive-deps

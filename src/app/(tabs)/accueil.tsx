@@ -3,6 +3,7 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { Ring } from '../../components/charts';
 import { Icon, IconName } from '../../components/Icon';
+import { FadeIn, useAnimatedNumber } from '../../components/motion';
 import { Avatar, Card, Divider, Empty, Skeleton, Screen, SectionTitle, Txt } from '../../components/ui';
 import { useLoader } from '../../hooks/useLoader';
 import { getGrades } from '../../store/cache';
@@ -47,6 +48,7 @@ export default function Accueil() {
   const pending = (data?.homework ?? []).filter((h) => !h.done && h.dueDate >= ymd(today));
   const tests = pending.filter((h) => h.isTest);
   const unread = (data?.messages ?? []).filter((m) => !m.read).length;
+  const animatedAvg = useAnimatedNumber(loading ? null : avg?.general ?? null);
   const lastGrades = [...(data?.grades?.grades ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
 
   return (
@@ -56,12 +58,23 @@ export default function Accueil() {
           <Txt variant="callout" muted>{longDate(today)}</Txt>
           <Txt variant="largeTitle">{greeting()}, {profile?.pseudo || student?.prenom}</Txt>
         </View>
+        <Pressable onPress={() => router.push('/messages')} hitSlop={6} style={{ marginRight: 12 }}>
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="mail" size={18} color={colors.text} />
+          </View>
+          {unread ? (
+            <View style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.bad, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg }}>
+              <Txt variant="caption" color="#fff" style={{ fontSize: 10, fontWeight: '800' }}>{unread > 9 ? '9+' : unread}</Txt>
+            </View>
+          ) : null}
+        </Pressable>
         <Pressable onPress={() => router.push('/profil')} hitSlop={6}>
           <Avatar size={44} />
         </Pressable>
       </View>
 
       {/* Moyenne */}
+      <FadeIn delay={40}>
       <Card onPress={() => router.push('/notes')} style={{ padding: 20 }}>
         {loading ? (
           <View style={{ gap: 12 }}>
@@ -75,7 +88,7 @@ export default function Accueil() {
               <Txt variant="overline" muted numberOfLines={1}>Moyenne générale</Txt>
               {periodName ? <Txt variant="caption" muted style={{ fontWeight: '400' }}>{periodName}</Txt> : null}
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 }}>
-                <Txt variant="display" num>{formatAvg(avg?.general)}</Txt>
+                <Txt variant="display" num>{formatAvg(animatedAvg ?? avg?.general)}</Txt>
                 <Txt variant="headline" muted>/20</Txt>
               </View>
               {diffClass != null ? (
@@ -102,16 +115,36 @@ export default function Accueil() {
           </View>
         ) : null}
       </Card>
+      </FadeIn>
 
       {/* Raccourcis */}
+      <FadeIn delay={110}>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
         <Stat icon="book" label="Devoirs" value={loading ? null : pending.length} hint={tests.length ? `${tests.length} contrôle${tests.length > 1 ? 's' : ''}` : 'à rendre'} onPress={() => router.push('/devoirs')} />
         <Stat icon="mail" label="Messages" value={loading ? null : unread} hint={unread > 1 ? 'non lus' : 'non lu'} onPress={() => router.push('/messages')} />
       </View>
+      </FadeIn>
+
+      {/* Oris cours */}
+      <FadeIn delay={170}>
+        <Card onPress={() => router.push('/cours')} style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: alpha(accent, 0.12), borderColor: alpha(accent, 0.35) }}>
+          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="sparkles" size={20} color="#fff" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Txt variant="headline">Oris cours</Txt>
+            <Txt variant="callout" muted numberOfLines={1}>
+              {tests.length ? `Révise ton contrôle de ${tests[0].subject}` : 'Tes fiches de révision sont prêtes'}
+            </Txt>
+          </View>
+          <Icon name="chevronRight" size={16} color={accent} />
+        </Card>
+      </FadeIn>
 
       {/* Cours */}
       <SectionTitle>{nextDay ? `Prochains cours · ${relativeDay(parseYmd(nextDay))}` : 'Prochains cours'}</SectionTitle>
       {loading ? <Card><Skeleton height={80} /></Card> : dayLessons.length ? (
+        <FadeIn delay={230}>
         <Card padded={false} onPress={() => router.push('/planning')}>
           {dayLessons.map((l, i) => (
             <View key={l.id}>
@@ -130,6 +163,7 @@ export default function Accueil() {
             </View>
           ))}
         </Card>
+        </FadeIn>
       ) : (
         <Empty icon="calendar" title="Aucun cours à venir" text="Rien de prévu dans les 7 prochains jours." />
       )}
@@ -138,6 +172,7 @@ export default function Accueil() {
       {!loading && lastGrades.length ? (
         <>
           <SectionTitle>Dernières notes</SectionTitle>
+          <FadeIn delay={290}>
           <Card padded={false} onPress={() => router.push('/notes')}>
             {lastGrades.map((g, i) => {
               const v = g.value != null ? (g.value / g.outOf) * 20 : null;
@@ -159,6 +194,7 @@ export default function Accueil() {
               );
             })}
           </Card>
+          </FadeIn>
         </>
       ) : null}
     </Screen>

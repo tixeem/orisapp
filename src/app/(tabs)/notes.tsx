@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { LineChart } from '../../components/charts';
 import { Icon } from '../../components/Icon';
+import { FadeIn, useAnimatedNumber } from '../../components/motion';
 import { Card, Chips, Divider, Empty, ErrorBox, Skeleton, SkeletonList, Screen, SectionTitle, Txt } from '../../components/ui';
 import { useLoader } from '../../hooks/useLoader';
 import { getGrades } from '../../store/cache';
@@ -26,6 +27,7 @@ export default function Notes() {
   const history = useMemo(() => (data && period ? averageHistory(data, period) : []), [data, period]);
   const objectif = profile?.objectif ?? 14;
   const trend = history.length >= 2 ? history[history.length - 1].value - history[Math.max(0, history.length - 4)].value : null;
+  const animatedAvg = useAnimatedNumber(res?.general ?? null);
   const diff = res?.general != null && res.classGeneral != null ? res.general - res.classGeneral : null;
 
   return (
@@ -44,7 +46,7 @@ export default function Notes() {
               <View style={{ flex: 1 }}>
                 <Txt variant="overline" muted>Moyenne de la période</Txt>
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 }}>
-                  <Txt variant="display" num>{formatAvg(res?.general)}</Txt>
+                  <Txt variant="display" num>{formatAvg(animatedAvg ?? res?.general)}</Txt>
                   <Txt variant="headline" muted>/20</Txt>
                 </View>
               </View>
@@ -92,6 +94,7 @@ export default function Notes() {
             Matières
           </SectionTitle>
           {res && res.subjects.length ? (
+            <FadeIn delay={120}>
             <Card padded={false}>
               {res.subjects.map((s, i) => (
                 <View key={s.code}>
@@ -130,6 +133,7 @@ export default function Notes() {
                 </View>
               ))}
             </Card>
+            </FadeIn>
           ) : <Empty icon="chart" title="Aucune note" text="Pas encore de note sur cette période." />}
           <Txt variant="caption" muted style={{ marginTop: 14, textAlign: 'center', fontWeight: '400' }}>
             Moyennes calculées à partir de tes notes, elles peuvent légèrement différer du bulletin.

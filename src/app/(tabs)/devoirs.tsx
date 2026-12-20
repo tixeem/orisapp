@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import type { Homework } from '../../api/types';
 import { Icon } from '../../components/Icon';
+import { FadeIn } from '../../components/motion';
 import { Badge, Card, Divider, Empty, ErrorBox, Screen, Segmented, SectionTitle, SkeletonList, Txt } from '../../components/ui';
 import { WeekBar } from '../../components/WeekBar';
 import { useLoader } from '../../hooks/useLoader';
@@ -78,8 +79,8 @@ export default function Devoirs() {
             />
           </View>
         ) : (
-          [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, items]) => (
-            <View key={date}>
+          [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, items], di) => (
+            <FadeIn key={`${from}-${filter}-${date}`} delay={di * 60}>
               <SectionTitle right={<Txt variant="caption" muted>{shortDate(parseYmd(date))}</Txt>}>
                 {`Pour ${relativeDay(parseYmd(date)).toLowerCase().replace(/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche).*/, '$1')}`}
               </SectionTitle>
@@ -119,7 +120,7 @@ export default function Devoirs() {
                   </View>
                 ))}
               </Card>
-            </View>
+            </FadeIn>
           ))
         )}
     </Screen>
