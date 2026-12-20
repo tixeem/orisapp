@@ -295,7 +295,7 @@ function WorkCard({ studentId, accent }: { studentId?: number; accent: string })
         <Txt variant="headline">Espace travail</Txt>
         <Txt variant="callout" muted numberOfLines={1}>
           {active
-            ? `${session!.pausedLeft != null ? 'En pause' : 'En cours'} · ${session!.subject || 'Session libre'}`
+            ? session!.pausedLeft != null ? 'Session en pause' : 'Session en cours'
             : today > 0 ? `${formatMinutes(today)} aujourd'hui` : 'Choisis un temps et concentre-toi'}
         </Txt>
       </View>

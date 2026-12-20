@@ -7,17 +7,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { Icon } from '../components/Icon';
 import { Input, KeyboardBar } from '../components/KeyboardDone';
-import { animateLayout, FadeIn, Pop, PressScale } from '../components/motion';
+import { animateLayout, FadeIn, Pop } from '../components/motion';
 import { Button, Card, IconButton, SectionTitle, Txt } from '../components/ui';
 import { ValueSlider } from '../components/ValueSlider';
-import { getGrades } from '../store/cache';
 import { useSession } from '../store/session';
 import {
   endSession, formatClock, formatMinutes, getLog, getSession, pauseSession, resumeSession, startSession, stats,
   timeLeft, WorkLog, WorkSession,
 } from '../store/travail';
 import { alpha, colors, radius, textOn } from '../theme';
-import { currentPeriod } from '../utils/averages';
 import { ymd } from '../utils/date';
 
 const PRESETS = [15, 25, 45, 60];
@@ -31,9 +29,7 @@ export default function Travail() {
 
   // Réglages
   const [minutes, setMinutes] = useState(25);
-  const [subject, setSubject] = useState('');
   const [task, setTask] = useState('');
-  const [subjects, setSubjects] = useState<string[]>([]);
   const [homework, setHomework] = useState<{ subject: string; text: string }[]>([]);
 
   const id = student?.id;
@@ -44,14 +40,8 @@ export default function Travail() {
     getLog(id).then(setLog);
   }, [id]);
 
-  // Matières (notes) et devoirs à venir, pour remplir vite la session.
+  // Devoirs à venir, pour remplir vite la session.
   useEffect(() => {
-    getGrades(api)
-      .then((g) => {
-        const p = currentPeriod(g);
-        setSubjects((g.subjects[p ?? ''] ?? []).map((s) => s.name).filter(Boolean));
-      })
-      .catch(() => {});
     api.homework()
       .then((h) => {
         const today = ymd(new Date());
@@ -67,7 +57,7 @@ export default function Travail() {
     if (Platform.OS === 'ios') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     animateLayout(260);
     setDone(null);
-    setSession(await startSession(id, minutes, subject, task.trim()));
+    setSession(await startSession(id, minutes, '', task.trim()));
   }
 
   const finish = useCallback(async (s: WorkSession, completed: boolean) => {
@@ -153,23 +143,6 @@ export default function Travail() {
             </View>
           </Card>
 
-          {/* Matière */}
-          {subjects.length ? (
-            <>
-              <SectionTitle>Matière</SectionTitle>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
-                {['', ...subjects].map((sub) => {
-                  const on = sub === subject;
-                  return (
-                    <PressScale key={sub || 'aucune'} onPress={() => setSubject(sub)} style={[s.chip, on && { backgroundColor: accent, borderColor: accent }]}>
-                      <Txt variant="callout" weight="600" color={on ? textOn(accent) : colors.muted}>{sub || 'Libre'}</Txt>
-                    </PressScale>
-                  );
-                })}
-              </ScrollView>
-            </>
-          ) : null}
-
           {/* Tâche */}
           <SectionTitle>Sur quoi tu travailles ?</SectionTitle>
           <Input
@@ -187,7 +160,7 @@ export default function Travail() {
               {homework.map((h, i) => (
                 <Pressable
                   key={i}
-                  onPress={() => { setSubject(subjects.includes(h.subject) ? h.subject : subject); setTask(`${h.subject} : ${h.text}`.slice(0, 120)); }}
+                  onPress={() => setTask(`${h.subject} : ${h.text}`.slice(0, 120))}
                   style={({ pressed }) => [s.hw, pressed && { backgroundColor: colors.surface2 }]}
                 >
                   <Icon name="book" size={15} color={colors.muted} />
@@ -252,7 +225,7 @@ function Running({ session, accent, onChange, onFinish, onStop, id }: {
     <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 24, paddingBottom: insets.bottom + 24 }}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 28 }}>
         <View style={{ alignItems: 'center', gap: 4 }}>
-          <Txt variant="callout" weight="600" color={accent}>{session.subject || 'Session libre'}</Txt>
+          <Txt variant="callout" weight="600" color={accent}>Session de travail</Txt>
           {session.task ? <Txt variant="callout" muted numberOfLines={2} style={{ textAlign: 'center', maxWidth: 300 }}>{session.task}</Txt> : null}
         </View>
         <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -296,7 +269,6 @@ function Stat({ label, value, hint }: { label: string; value: string; hint: stri
 const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 8, gap: 8 },
   preset: { flex: 1, height: 38, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surface },
   input: { height: 50, borderRadius: radius.md, backgroundColor: colors.surface, color: colors.text, fontSize: 17, paddingHorizontal: 14 },
   hw: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.md, backgroundColor: colors.surface },
   done: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
