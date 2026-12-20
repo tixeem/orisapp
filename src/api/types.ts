@@ -5,6 +5,8 @@ export type Student = {
   prenom: string;
   nom: string;
   classe: string;
+  /** Identifiant de la classe (pour la liste des destinataires). */
+  classeId?: number;
   etablissement: string;
 };
 
@@ -70,9 +72,12 @@ export type Lesson = {
   label: string;
 };
 
+export type MessageBox = 'received' | 'sent';
+
 export type MessageSummary = {
   id: number;
   subject: string;
+  /** Expéditeur (reçus) ou destinataires (envoyés). */
   from: string;
   date: string;
   read: boolean;
@@ -81,6 +86,20 @@ export type MessageSummary = {
 export type MessageDetail = MessageSummary & {
   content: string;
   files: string[];
+  /** Expéditeur, pour pouvoir répondre. */
+  sender?: { id: number; type: string };
+};
+
+/** Personne à qui l'élève peut écrire. */
+export type Contact = {
+  id: number;
+  type: string;
+  name: string;
+  /** Matière ou fonction. */
+  detail: string;
+  group: 'Professeurs' | 'Vie scolaire';
+  /** Objet brut renvoyé par École Directe, renvoyé tel quel à l'envoi. */
+  raw: Record<string, unknown>;
 };
 
 /** Une partie du cours envoyée à Gemini. */

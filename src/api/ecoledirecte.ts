@@ -7,9 +7,9 @@
  * par aucun serveur tiers.
  */
 import type {
-  GradesData, Grade, Homework, Lesson, MessageDetail, MessageSummary, Period, Student, SubjectInfo,
+  Contact, GradesData, Grade, Homework, Lesson, MessageBox, MessageDetail, MessageSummary, Period, Student, SubjectInfo,
 } from './types';
-import { decodeBase64, htmlToText, parseFrNumber, prettyPerson, prettySubject } from '../utils/text';
+import { decodeBase64, encodeAsciiBase64, htmlToText, parseFrNumber, prettyPerson, prettySubject } from '../utils/text';
 import { schoolYear } from '../utils/date';
 
 const BASE = 'https://api.ecoledirecte.com/v3';
@@ -138,6 +138,7 @@ function studentsFromAccount(json: Json): Student[] {
         prenom: prettyPerson(acc.prenom),
         nom: prettyPerson(acc.nom),
         classe: acc.profile?.classe?.libelle ?? '',
+        classeId: acc.profile?.classe?.id || undefined,
         etablissement: etab,
       });
     } else if (Array.isArray(acc.profile?.eleves)) {
@@ -148,6 +149,7 @@ function studentsFromAccount(json: Json): Student[] {
           prenom: prettyPerson(e.prenom),
           nom: prettyPerson(e.nom),
           classe: e.classe?.libelle ?? '',
+          classeId: e.classe?.id || undefined,
           etablissement: e.nomEtablissement ?? etab,
         });
       }
@@ -341,31 +343,95 @@ export class EDClient {
     }));
   }
 
-  async messages(): Promise<MessageSummary[]> {
+  async messages(box: MessageBox = 'received'): Promise<MessageSummary[]> {
     const q =
-      'force=false&typeRecuperation=received&idClasseur=0&orderBy=date&order=desc&query=&onlyRead=&page=0&itemsPerPage=100&getAll=0&verbe=get';
+      `force=false&typeRecuperation=${box}&idClasseur=0&orderBy=date&order=desc&query=&onlyRead=&page=0&itemsPerPage=100&getAll=0&verbe=get`;
     const data = await this.call(`/eleves/${this.studentId}/messages.awp`, q, { anneeMessages: schoolYear() });
-    return (data.messages?.received ?? []).map((m: Json) => ({
+    const list: Json[] = data.messages?.[box] ?? [];
+    return list.map((m: Json) => ({
       id: m.id,
       subject: m.subject || '(sans objet)',
-      from: prettyPerson([m.from?.civilite, m.from?.prenom, m.from?.nom].filter(Boolean).join(' ') || m.from?.name),
+      from: box === 'sent' ? recipients(m) : personName(m.from),
       date: m.date,
-      read: !!m.read,
+      read: box === 'sent' ? true : !!m.read,
     }));
   }
 
-  async message(id: number): Promise<MessageDetail> {
-    const m = await this.call(`/eleves/${this.studentId}/messages/${id}.awp`, 'verbe=get&mode=destinataire', {
+  async message(id: number, box: MessageBox = 'received'): Promise<MessageDetail> {
+    const mode = box === 'sent' ? 'expediteur' : 'destinataire';
+    const m = await this.call(`/eleves/${this.studentId}/messages/${id}.awp`, `verbe=get&mode=${mode}`, {
       anneeMessages: schoolYear(),
     });
     return {
       id: m.id,
       subject: m.subject || '(sans objet)',
-      from: prettyPerson([m.from?.civilite, m.from?.prenom, m.from?.nom].filter(Boolean).join(' ') || m.from?.name),
+      from: box === 'sent' ? recipients(m) : personName(m.from),
       date: m.date,
       read: true,
       content: htmlToText(decodeBase64(m.content)),
       files: (m.files ?? []).map((f: Json) => f.libelle),
+      sender: box === 'received' && m.from?.id ? { id: m.from.id, type: m.from.role ?? m.from.type ?? 'P' } : undefined,
     };
   }
+
+  /** Professeurs et personnel à qui l'élève peut écrire. */
+  async contacts(classeId?: number): Promise<Contact[]> {
+    const get = async (kind: 'professeurs' | 'personnels'): Promise<Contact[]> => {
+      const data = await this.call(`/messagerie/contacts/${kind}.awp`, `nom=&idClasse=${classeId ?? 0}&verbe=get`, {});
+      const list: Json[] = Array.isArray(data) ? data : data?.contacts ?? [];
+      return list
+        .filter((c) => c && c.id && c.messagerieActive !== false && !c.estBlackList)
+        .map((c) => {
+          const matiere = c.matiere || (c.classes ?? []).map((k: Json) => k.matiere).find(Boolean) || '';
+          return {
+            id: c.id,
+            type: c.type ?? (kind === 'professeurs' ? 'P' : 'A'),
+            name: personName(c),
+            detail: kind === 'professeurs' ? (matiere ? prettySubject(matiere) : 'Professeur') + (c.isPP ? ' · Professeur principal' : '') : c.fonction?.libelle || 'Vie scolaire',
+            group: kind === 'professeurs' ? 'Professeurs' : 'Vie scolaire',
+            raw: c,
+          } as Contact;
+        });
+    };
+    const [p, a] = await Promise.allSettled([get('professeurs'), get('personnels')]);
+    const out = [...(p.status === 'fulfilled' ? p.value : []), ...(a.status === 'fulfilled' ? a.value : [])];
+    if (!out.length && p.status === 'rejected') throw p.reason;
+    return out.sort((x, y) => (x.group === y.group ? x.name.localeCompare(y.name) : x.group === 'Professeurs' ? -1 : 1));
+  }
+
+  /** Envoie un message via la messagerie École Directe. */
+  async sendMessage(to: Contact[], subject: string, body: string): Promise<void> {
+    const html = body
+      .split(/\n/)
+      .map((l) => `<p>${escapeHtml(l) || '&nbsp;'}</p>`)
+      .join('');
+    const ascii = html.replace(/[^\x00-\x7F]/gu, (c) => `&#${c.codePointAt(0)};`);
+    await this.call(`/eleves/${this.studentId}/messages.awp`, 'verbe=post', {
+      message: {
+        subject,
+        content: encodeAsciiBase64(ascii),
+        groupesDestinataires: [{ destinataires: to.map((c) => c.raw), selection: { type: 'P' } }],
+        transfertFiles: [],
+        files: [],
+        from: { role: 'E', id: this.studentId, read: true },
+      },
+      anneeMessages: '',
+    });
+  }
+}
+
+function personName(p: Json): string {
+  if (!p) return '';
+  return prettyPerson([p.civilite, p.prenom, p.particule, p.nom].filter(Boolean).join(' ') || p.name || '');
+}
+
+function recipients(m: Json): string {
+  const to: Json[] = Array.isArray(m.to) ? m.to : [];
+  const names = to.map(personName).filter(Boolean);
+  if (!names.length) return 'Destinataire';
+  return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { Ring } from '../../components/charts';
+import { GradeMask } from '../../components/GradeMask';
 import { Icon, IconName } from '../../components/Icon';
 import { FadeIn, useAnimatedNumber } from '../../components/motion';
 import { Avatar, Card, Divider, Empty, Skeleton, Screen, SectionTitle, Txt } from '../../components/ui';
@@ -82,6 +83,7 @@ export default function Accueil() {
             return (
               <View key="moyenne" style={{ marginTop: gapTop }}>
       <FadeIn delay={40}>
+      <GradeMask>
       <Card onPress={() => router.push('/notes')} style={{ padding: 20 }}>
         {loading ? (
           <View style={{ gap: 12 }}>
@@ -122,6 +124,7 @@ export default function Accueil() {
           </View>
         ) : null}
       </Card>
+      </GradeMask>
       </FadeIn>
               </View>
             );
@@ -190,6 +193,7 @@ export default function Accueil() {
         <>
           <SectionTitle>Dernières notes</SectionTitle>
           <FadeIn delay={290}>
+          <GradeMask>
           <Card padded={false} onPress={() => router.push('/notes')}>
             {lastGrades.map((g, i) => {
               const v = g.value != null ? (g.value / g.outOf) * 20 : null;
@@ -211,6 +215,7 @@ export default function Accueil() {
               );
             })}
           </Card>
+          </GradeMask>
           </FadeIn>
         </>
       ) : null}

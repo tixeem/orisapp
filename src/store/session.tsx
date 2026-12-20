@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import {
   answerDoubleAuth, DoubleAuthKey, EDClient, EDError, login, LoginNeeds2FA,
 } from '../api/ecoledirecte';
@@ -14,13 +14,15 @@ export type Profile = {
   avatarUri: string | null;
   objectif: number;
   accent: AccentName;
+  /** Notes masquées jusqu'à un appui. */
+  hideGrades?: boolean;
   /** Ordre et visibilité des blocs de l'accueil. */
   home?: HomeSection[];
 };
 
 type Creds = { identifiant: string; motdepasse: string; fa: DoubleAuthKey[]; studentId?: number };
 
-type Api = Pick<EDClient, 'grades' | 'homework' | 'setHomeworkDone' | 'timetable' | 'messages' | 'message'>;
+type Api = Pick<EDClient, 'grades' | 'homework' | 'setHomeworkDone' | 'timetable' | 'messages' | 'message' | 'contacts' | 'sendMessage'>;
 
 type State = {
   ready: boolean;
@@ -29,6 +31,9 @@ type State = {
   profile: Profile | null;
   accent: string;
   api: Api;
+  /** true si les notes doivent être masquées maintenant. */
+  gradesHidden: boolean;
+  revealGrades(): void;
   signIn(identifiant: string, motdepasse: string): Promise<LoginNeeds2FA | null>;
   answer2fa(challenge: LoginNeeds2FA, rawChoice: string): Promise<void>;
   switchStudent(id: number): Promise<void>;
@@ -60,6 +65,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [students, setStudents] = useState<Student[]>([]);
   const [student, setStudent] = useState<Student | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [revealed, setRevealed] = useState(false);
+
+  // Les notes redeviennent masquées dès qu'on quitte l'app.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') setRevealed(false);
+    });
+    return () => sub.remove();
+  }, []);
   const client = useRef<EDClient | null>(null);
   const creds = useRef<Creds | null>(null);
 
@@ -127,14 +141,18 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       homework: () => run((c) => c.homework()),
       setHomeworkDone: (id, done) => run((c) => c.setHomeworkDone(id, done)),
       timetable: (a, b) => run((c) => c.timetable(a, b)),
-      messages: () => run((c) => c.messages()),
-      message: (id) => run((c) => c.message(id)),
+      messages: (box) => run((c) => c.messages(box)),
+      message: (id, box) => run((c) => c.message(id, box)),
+      contacts: (classeId) => run((c) => c.contacts(classeId)),
+      sendMessage: (to, subject, body) => run((c) => c.sendMessage(to, subject, body)),
     };
     // `student` dans les dépendances : les écrans rechargent quand on change d'élève.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [relogin, student]);
 
   const value: State = {
+    gradesHidden: !!profile?.hideGrades && !revealed,
+    revealGrades: () => setRevealed(true),
     ready,
     student,
     students,

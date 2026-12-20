@@ -24,6 +24,7 @@ export default function RootLayout() {
           <Stack.Screen name="revision" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />
           <Stack.Screen name="gemini" options={{ presentation: 'modal' }} />
           <Stack.Screen name="accueil-reglages" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="nouveau-message" options={{ presentation: 'modal' }} />
           <Stack.Screen name="message/[id]" options={{ headerShown: true, title: 'Message', headerBackTitle: 'Retour' }} />
           <Stack.Screen name="matiere/[code]" options={{ headerShown: true, title: '', headerBackTitle: 'Notes' }} />
         </Stack>

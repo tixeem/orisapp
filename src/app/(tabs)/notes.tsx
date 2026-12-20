@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { LineChart } from '../../components/charts';
+import { GradeMask } from '../../components/GradeMask';
 import { Icon } from '../../components/Icon';
 import { Slide, useAnimatedNumber } from '../../components/motion';
 import { Card, Chips, Divider, Empty, ErrorBox, Skeleton, SkeletonList, Screen, SectionTitle, Txt } from '../../components/ui';
@@ -46,7 +47,8 @@ export default function Notes() {
             setPeriod(p);
           }} />
 
-          <Card style={{ marginTop: 16, padding: 20 }}>
+          <GradeMask style={{ marginTop: 16 }}>
+          <Card style={{ padding: 20 }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
               <View style={{ flex: 1 }}>
                 <Txt variant="overline" muted>Moyenne de la période</Txt>
@@ -94,12 +96,14 @@ export default function Notes() {
               )}
             </View>
           </Card>
+          </GradeMask>
 
           <SectionTitle right={res?.subjects.length ? <Txt variant="caption" muted>{res.subjects.length} matières</Txt> : undefined}>
             Matières
           </SectionTitle>
           {res && res.subjects.length ? (
             <Slide id={period ?? ''} dir={dir}>
+            <GradeMask top>
             <Card padded={false}>
               {res.subjects.map((s, i) => (
                 <View key={s.code}>
@@ -138,6 +142,7 @@ export default function Notes() {
                 </View>
               ))}
             </Card>
+            </GradeMask>
             </Slide>
           ) : <Empty icon="chart" title="Aucune note" text="Pas encore de note sur cette période." />}
           <Txt variant="caption" muted style={{ marginTop: 14, textAlign: 'center', fontWeight: '400' }}>

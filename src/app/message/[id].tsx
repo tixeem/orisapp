@@ -1,17 +1,25 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import type { MessageBox } from '../../api/types';
 import React from 'react';
 import { View } from 'react-native';
 import { Icon } from '../../components/Icon';
-import { Card, Divider, ErrorBox, Monogram, Screen, SkeletonList, Txt } from '../../components/ui';
+import { Button, Card, Divider, ErrorBox, Monogram, Screen, SkeletonList, Txt } from '../../components/ui';
 import { useLoader } from '../../hooks/useLoader';
 import { useSession } from '../../store/session';
 import { colors } from '../../theme';
 import { longDate, parseYmd } from '../../utils/date';
 
 export default function MessageScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, box } = useLocalSearchParams<{ id: string; box?: MessageBox }>();
   const { api } = useSession();
-  const { data, error, loading, reload } = useLoader(() => api.message(Number(id)), [api, id]);
+  const mbox: MessageBox = box === 'sent' ? 'sent' : 'received';
+  const { data, error, loading, reload } = useLoader(() => api.message(Number(id), mbox), [api, id, mbox]);
+
+  function reply() {
+    if (!data?.sender) return;
+    const subj = /^re\s*:/i.test(data.subject) ? data.subject : `RE : ${data.subject}`;
+    router.push({ pathname: '/nouveau-message', params: { to: String(data.sender.id), subject: subj } });
+  }
 
   return (
     <Screen header={false}>
@@ -21,7 +29,7 @@ export default function MessageScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Monogram name={data.from || 'École'} size={42} />
             <View style={{ flex: 1 }}>
-              <Txt variant="headline">{data.from || 'École'}</Txt>
+              <Txt variant="headline">{mbox === 'sent' ? `À ${data.from}` : data.from || 'École'}</Txt>
               {data.date ? <Txt variant="caption" muted style={{ fontWeight: '400' }}>{longDate(parseYmd(data.date))} à {data.date.slice(11, 16)}</Txt> : null}
             </View>
           </View>
@@ -45,6 +53,9 @@ export default function MessageScreen() {
                 <Txt variant="caption" muted style={{ fontWeight: '400' }}>Les pièces jointes s'ouvrent depuis le site École Directe.</Txt>
               </View>
             </Card>
+          ) : null}
+          {data.sender ? (
+            <Button label="Répondre" icon="reply" onPress={reply} style={{ marginTop: 8 }} />
           ) : null}
         </View>
       ) : null}

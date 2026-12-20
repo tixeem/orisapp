@@ -1,6 +1,21 @@
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 /** Décode du base64 en texte UTF-8 (École Directe encode les contenus ainsi). */
+/** Encode une chaîne ASCII en base64. */
+export function encodeAsciiBase64(input: string): string {
+  let out = '';
+  for (let i = 0; i < input.length; i += 3) {
+    const a = input.charCodeAt(i);
+    const b = i + 1 < input.length ? input.charCodeAt(i + 1) : NaN;
+    const c = i + 2 < input.length ? input.charCodeAt(i + 2) : NaN;
+    const n = (a << 16) | ((b || 0) << 8) | (c || 0);
+    out += B64[(n >> 18) & 63] + B64[(n >> 12) & 63];
+    out += Number.isNaN(b) ? '=' : B64[(n >> 6) & 63];
+    out += Number.isNaN(c) ? '=' : B64[n & 63];
+  }
+  return out;
+}
+
 export function decodeBase64(input: string | null | undefined): string {
   if (!input) return '';
   const clean = input.replace(/[^A-Za-z0-9+/]/g, '');

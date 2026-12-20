@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Alert, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Button, Card, Divider, IconButton, ListRow, Monogram, SectionTitle, Txt } from '../components/ui';
@@ -158,6 +158,23 @@ export default function ProfilScreen() {
       <Card padded={false}>
         <ListRow icon="home" label="Personnaliser l'accueil" onPress={() => router.push('/accueil-reglages')} />
       </Card>
+
+      <SectionTitle>Confidentialité</SectionTitle>
+      <Card padded={false}>
+        <ListRow icon="eyeOff" label="Cacher les notes">
+          <Switch
+            value={!!p.hideGrades}
+            onValueChange={(v) => {
+              set('hideGrades', v);
+              if (profile) saveProfile({ ...profile, hideGrades: v });
+            }}
+            trackColor={{ true: accent, false: colors.surface3 }}
+          />
+        </ListRow>
+      </Card>
+      <Txt variant="caption" muted style={{ marginTop: 8, marginHorizontal: 4, fontWeight: '400' }}>
+        Tes moyennes et tes notes sont floutées. Appuie dessus pour les afficher ; elles se cachent à nouveau quand tu quittes l'app.
+      </Txt>
 
       <SectionTitle>Compte</SectionTitle>
       <Card padded={false}>
