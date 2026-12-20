@@ -6,7 +6,8 @@ export type IconName =
   | 'settings' | 'logout' | 'plus' | 'alert' | 'clip' | 'trend' | 'target' | 'user' | 'close'
   | 'eye' | 'eyeOff' | 'camera' | 'search' | 'lock' | 'clock' | 'pin' | 'shield' | 'users'
   | 'cards' | 'sparkles' | 'edit' | 'trash' | 'bulb' | 'list' | 'refresh' | 'flip'
-  | 'image' | 'file' | 'text' | 'key' | 'share' | 'send' | 'reply' | 'compose';
+  | 'image' | 'file' | 'text' | 'key' | 'share' | 'send' | 'reply' | 'compose'
+  | 'play' | 'pause' | 'stop' | 'flame';
 
 type Props = { name: IconName; size?: number; color?: string; strokeWidth?: number };
 
@@ -166,6 +167,15 @@ export function Icon({ name, size = 22, color = '#fff', strokeWidth = 2 }: Props
       {name === 'send' && <Path {...p} d="M12 19.5V5M5.5 11.5 12 5l6.5 6.5" />}
       {name === 'reply' && <Path {...p} d="M9.5 6 4 11.5 9.5 17M4.5 11.5H14a6 6 0 0 1 6 6v1" />}
       {name === 'compose' && <Path {...p} d="M12 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12M17.8 3.7a1.8 1.8 0 0 1 2.5 2.5L12.5 14 9 15l1-3.5z" />}
+      {name === 'play' && <Path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z" fill={color} />}
+      {name === 'pause' && (
+        <>
+          <Rect x={6} y={4.5} width={4.2} height={15} rx={1.3} fill={color} />
+          <Rect x={13.8} y={4.5} width={4.2} height={15} rx={1.3} fill={color} />
+        </>
+      )}
+      {name === 'stop' && <Rect x={6} y={6} width={12} height={12} rx={2.5} fill={color} />}
+      {name === 'flame' && <Path {...p} d="M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4-3.5-6-4-10.5-2.5 1.5-4 4-3.5 6.5-1-.5-2-1.5-2.3-3C7 9 5.5 11.5 5.5 14.5A6.5 6.5 0 0 0 12 21z" />}
       {name === 'flip' && <Path {...p} d="M7 7h11l-3-3M17 17H6l3 3" />}
     </Svg>
   );

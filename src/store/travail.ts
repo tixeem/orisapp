@@ -123,7 +123,17 @@ export function stats(log: WorkLog[]) {
   const weekAgo = ymd(new Date(Date.now() - 6 * 86_400_000));
   const todayMin = log.filter((l) => l.date === today).reduce((n, l) => n + l.minutes, 0);
   const weekMin = log.filter((l) => l.date >= weekAgo).reduce((n, l) => n + l.minutes, 0);
-  return { todayMin, weekMin, sessions: log.filter((l) => l.date === today).length };
+  // Minutes par jour sur les 7 derniers jours (du plus ancien à aujourd'hui).
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Date.now() - (6 - i) * 86_400_000);
+    const key = ymd(d);
+    return { date: d, minutes: log.filter((l) => l.date === key).reduce((n, l) => n + l.minutes, 0) };
+  });
+  // Série : jours consécutifs avec au moins une session, en finissant aujourd'hui ou hier.
+  const set = new Set(log.map((l) => l.date));
+  let streak = 0;
+  for (let i = set.has(today) ? 0 : 1; set.has(ymd(new Date(Date.now() - i * 86_400_000))); i++) streak++;
+  return { todayMin, weekMin, sessions: log.filter((l) => l.date === today).length, days, streak };
 }
 
 export function formatMinutes(m: number): string {
