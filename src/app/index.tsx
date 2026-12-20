@@ -1,5 +1,5 @@
 import { Redirect } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { Logo } from '../components/Logo';
 import { useSession } from '../store/session';
 import { colors } from '../theme';
@@ -9,9 +9,8 @@ export default function Index() {
   const { ready, student, profile } = useSession();
   if (!ready) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 28 }}>
-        <Logo size={80} />
-        <ActivityIndicator color={colors.muted} />
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Logo size={88} spinning />
       </View>
     );
   }

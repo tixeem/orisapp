@@ -6,6 +6,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../../components/Icon';
+import { Logo } from '../../components/Logo';
 import { tabNav } from '../../components/motion';
 import { useSession } from '../../store/session';
 import { alpha, colors } from '../../theme';
@@ -74,7 +75,13 @@ function TabBar({ index, onSelect }: { index: number; onSelect: (i: number) => v
 
 export default function TabsLayout() {
   const { ready, student, profile } = useSession();
-  if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  if (!ready) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Logo size={88} spinning />
+      </View>
+    );
+  }
   if (!student) return <Redirect href="/login" />;
   if (!profile) return <Redirect href="/profil?setup=1" />;
 
