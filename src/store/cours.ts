@@ -1,45 +1,87 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Homework, MyFiche, Seance } from '../api/types';
-import { addDays, ymd } from '../utils/date';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+import type { GeneratedFiche } from '../api/types';
 
-type Api = { seances(days: string[]): Promise<Seance[]>; homework(): Promise<Homework[]> };
+/* ---------- Clé Gemini (reste sur le téléphone) ---------- */
 
-let cache: { api: Api; at: number; data: { seances: Seance[]; homework: Homework[] } } | null = null;
+const KEY_NAME = 'oris.gemini';
+const web = Platform.OS === 'web';
 
-/** Jours de classe (lundi → samedi) des `weeks` dernières semaines, aujourd'hui compris. */
-function schoolDays(weeks: number): string[] {
-  const days: string[] = [];
-  const today = new Date();
-  for (let i = weeks * 7; i >= 0; i--) {
-    const d = addDays(today, -i);
-    if (d.getDay() !== 0) days.push(ymd(d));
-  }
-  return days;
+export async function getGeminiKey(): Promise<string | null> {
+  return web ? AsyncStorage.getItem(KEY_NAME) : SecureStore.getItemAsync(KEY_NAME);
 }
 
-/** Contenus de séance des 6 dernières semaines + devoirs (pour les contrôles à venir). Gardés 10 min. */
-export async function getCours(api: Api, force = false) {
-  if (!force && cache && cache.api === api && Date.now() - cache.at < 600_000) return cache.data;
-  const [seances, homework] = await Promise.all([api.seances(schoolDays(6)), api.homework().catch(() => [] as Homework[])]);
-  cache = { api, at: Date.now(), data: { seances, homework } };
-  return cache.data;
+export async function setGeminiKey(key: string | null): Promise<void> {
+  if (key) await (web ? AsyncStorage.setItem(KEY_NAME, key) : SecureStore.setItemAsync(KEY_NAME, key));
+  else await (web ? AsyncStorage.removeItem(KEY_NAME) : SecureStore.deleteItemAsync(KEY_NAME));
 }
 
-const key = (studentId: number) => `oris.fiches.${studentId}`;
+/* ---------- Historique des fiches ---------- */
 
-export async function loadMyFiches(studentId: number): Promise<MyFiche[]> {
-  const raw = await AsyncStorage.getItem(key(studentId));
-  const list: MyFiche[] = raw ? JSON.parse(raw) : [];
-  return list.sort((a, b) => b.updatedAt - a.updatedAt);
+const listKey = (studentId: number) => `oris.fichesia.${studentId}`;
+const legacyKey = (studentId: number) => `oris.fiches.${studentId}`;
+
+/** Les fiches écrites à la main dans l'ancienne version deviennent des fiches de l'historique. */
+async function migrate(studentId: number): Promise<GeneratedFiche[]> {
+  const raw = await AsyncStorage.getItem(legacyKey(studentId));
+  if (!raw) return [];
+  const old: { id: string; subject: string; title: string; body: string; updatedAt: number }[] = JSON.parse(raw);
+  const out = old.map<GeneratedFiche>((f) => {
+    const lines = f.body.split('\n').map((l) => l.replace(/^[\s•\-–*]+/, '').trim()).filter(Boolean);
+    const defs = lines
+      .map((l) => l.match(/^([^:=]{2,60}?)\s*[:=]\s+(.{2,})$/))
+      .filter((m): m is RegExpMatchArray => !!m)
+      .map((m) => ({ term: m[1].trim(), def: m[2].trim() }));
+    return {
+      id: f.id,
+      createdAt: f.updatedAt,
+      source: 'texte',
+      title: f.title || 'Ma fiche',
+      subject: f.subject,
+      summary: '',
+      sections: lines.length ? [{ title: 'Mes notes', points: lines }] : [],
+      definitions: defs,
+      formulas: [],
+      dates: [],
+      keyPoints: [],
+      cards: defs.map((d) => ({ q: d.term, a: d.def })),
+    };
+  });
+  await AsyncStorage.setItem(listKey(studentId), JSON.stringify(out));
+  await AsyncStorage.removeItem(legacyKey(studentId));
+  return out;
 }
 
-export async function saveMyFiche(studentId: number, fiche: MyFiche): Promise<void> {
-  const list = await loadMyFiches(studentId);
-  const next = [fiche, ...list.filter((f) => f.id !== fiche.id)];
-  await AsyncStorage.setItem(key(studentId), JSON.stringify(next));
+export async function loadFiches(studentId: number): Promise<GeneratedFiche[]> {
+  const raw = await AsyncStorage.getItem(listKey(studentId));
+  const list: GeneratedFiche[] = raw ? JSON.parse(raw) : await migrate(studentId);
+  return list.sort((a, b) => b.createdAt - a.createdAt);
 }
 
-export async function deleteMyFiche(studentId: number, id: string): Promise<void> {
-  const list = await loadMyFiches(studentId);
-  await AsyncStorage.setItem(key(studentId), JSON.stringify(list.filter((f) => f.id !== id)));
+export async function getFiche(studentId: number, id: string): Promise<GeneratedFiche | null> {
+  return (await loadFiches(studentId)).find((f) => f.id === id) ?? null;
+}
+
+export async function saveFiche(studentId: number, fiche: GeneratedFiche): Promise<void> {
+  const list = await loadFiches(studentId);
+  await AsyncStorage.setItem(listKey(studentId), JSON.stringify([fiche, ...list.filter((f) => f.id !== fiche.id)]));
+}
+
+export async function deleteFiche(studentId: number, id: string): Promise<void> {
+  const list = await loadFiches(studentId);
+  await AsyncStorage.setItem(listKey(studentId), JSON.stringify(list.filter((f) => f.id !== id)));
+}
+
+/** Texte brut d'une fiche (pour la partager). */
+export function ficheToText(f: GeneratedFiche): string {
+  const out: string[] = [`${f.title}${f.subject ? ` — ${f.subject}` : ''}`, ''];
+  if (f.summary) out.push(f.summary, '');
+  for (const s of f.sections) out.push(s.title.toUpperCase(), ...s.points.map((p) => `• ${p}`), '');
+  if (f.definitions.length) out.push('DÉFINITIONS', ...f.definitions.map((d) => `${d.term} : ${d.def}`), '');
+  if (f.formulas.length) out.push('FORMULES', ...f.formulas.map((x) => `• ${x}`), '');
+  if (f.dates.length) out.push('DATES', ...f.dates.map((d) => `${d.date} : ${d.event}`), '');
+  if (f.keyPoints.length) out.push('À RETENIR', ...f.keyPoints.map((p) => `★ ${p}`), '');
+  out.push('Rédigée avec Oris cours');
+  return out.join('\n');
 }

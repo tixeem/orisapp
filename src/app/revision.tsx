@@ -7,10 +7,9 @@ import { Ring } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { FadeIn, PressScale } from '../components/motion';
 import { Button, IconButton, Txt } from '../components/ui';
-import { getDeck } from '../store/deck';
+import { getDeck, type Card } from '../store/deck';
 import { useSession } from '../store/session';
 import { alpha, colors } from '../theme';
-import type { Card } from '../utils/fiches';
 
 export default function Revision() {
   const insets = useSafeAreaInsets();

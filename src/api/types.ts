@@ -83,20 +83,23 @@ export type MessageDetail = MessageSummary & {
   files: string[];
 };
 
-/** Contenu d'une séance de cours (ce que le prof a noté après le cours). */
-export type Seance = {
-  id: string;
-  date: string; // YYYY-MM-DD
-  subject: string;
-  teacher: string;
-  content: string;
-};
+/** Une partie du cours envoyée à Gemini. */
+export type CoursSource =
+  | { kind: 'text'; text: string }
+  | { kind: 'image' | 'pdf'; mimeType: string; base64: string; name: string; uri?: string };
 
-/** Fiche écrite par l'élève. */
-export type MyFiche = {
+/** Fiche de révision rédigée par Gemini (ou importée d'une ancienne version d'Oris). */
+export type GeneratedFiche = {
   id: string;
-  subject: string;
+  createdAt: number;
+  source: 'photo' | 'pdf' | 'texte' | 'mixte';
   title: string;
-  body: string;
-  updatedAt: number;
+  subject: string;
+  summary: string;
+  sections: { title: string; points: string[] }[];
+  definitions: { term: string; def: string }[];
+  formulas: string[];
+  dates: { date: string; event: string }[];
+  keyPoints: string[];
+  cards: { q: string; a: string }[];
 };

@@ -159,6 +159,8 @@ export default function ProfilScreen() {
       <Card padded={false}>
         <ListRow icon="shield" label="Compte École Directe" value={student.prenom} />
         <Divider inset={58} />
+        <ListRow icon="key" label="Clé Gemini (Oris cours)" onPress={() => router.push('/gemini')} />
+        <Divider inset={58} />
         <ListRow icon="logout" label="Se déconnecter" color={colors.bad} chevron={false} onPress={logout} />
       </Card>
       <Txt variant="caption" muted style={{ textAlign: 'center', marginTop: 20, fontWeight: '400' }}>

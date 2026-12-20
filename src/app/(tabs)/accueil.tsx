@@ -134,7 +134,7 @@ export default function Accueil() {
           <View style={{ flex: 1 }}>
             <Txt variant="headline">Oris cours</Txt>
             <Txt variant="callout" muted numberOfLines={1}>
-              {tests.length ? `Révise ton contrôle de ${tests[0].subject}` : 'Tes fiches de révision sont prêtes'}
+              {tests.length ? `Contrôle de ${tests[0].subject} : fais ta fiche` : 'Transforme ton cours en fiche de révision'}
             </Txt>
           </View>
           <Icon name="chevronRight" size={16} color={accent} />

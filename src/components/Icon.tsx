@@ -5,7 +5,8 @@ export type IconName =
   | 'home' | 'chart' | 'book' | 'calendar' | 'mail' | 'check' | 'chevronLeft' | 'chevronRight'
   | 'settings' | 'logout' | 'plus' | 'alert' | 'clip' | 'trend' | 'target' | 'user' | 'close'
   | 'eye' | 'eyeOff' | 'camera' | 'search' | 'lock' | 'clock' | 'pin' | 'shield' | 'users'
-  | 'cards' | 'sparkles' | 'edit' | 'trash' | 'bulb' | 'list' | 'refresh' | 'flip';
+  | 'cards' | 'sparkles' | 'edit' | 'trash' | 'bulb' | 'list' | 'refresh' | 'flip'
+  | 'image' | 'file' | 'text' | 'key' | 'share';
 
 type Props = { name: IconName; size?: number; color?: string; strokeWidth?: number };
 
@@ -141,6 +142,27 @@ export function Icon({ name, size = 22, color = '#fff', strokeWidth = 2 }: Props
       )}
       {name === 'list' && <Path {...p} d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />}
       {name === 'refresh' && <Path {...p} d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4" />}
+      {name === 'image' && (
+        <>
+          <Rect {...p} x={3.5} y={4.5} width={17} height={15} rx={2.5} />
+          <Circle {...p} cx={9} cy={9.5} r={1.6} />
+          <Path {...p} d="m4 17 4.5-4.5 3.5 3.5 3-3 5 5" />
+        </>
+      )}
+      {name === 'file' && (
+        <>
+          <Path {...p} d="M13.5 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z" />
+          <Path {...p} d="M13.5 3.5v5h5M9 13h6M9 16.5h4" />
+        </>
+      )}
+      {name === 'text' && <Path {...p} d="M5 6.5h14M5 11h14M5 15.5h9M5 20h6" />}
+      {name === 'key' && (
+        <>
+          <Circle {...p} cx={8} cy={15} r={4} />
+          <Path {...p} d="m11 12 8.5-8.5M16 7l2.5 2.5M14 9l2 2" />
+        </>
+      )}
+      {name === 'share' && <Path {...p} d="M12 15V3.5M7.5 8 12 3.5 16.5 8M6 12H5v8.5h14V12h-1" />}
       {name === 'flip' && <Path {...p} d="M7 7h11l-3-3M17 17H6l3 3" />}
     </Svg>
   );

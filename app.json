@@ -39,7 +39,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Oris utilise tes photos pour ta photo de profil."
+          "photosPermission": "Oris utilise tes photos pour ta photo de profil et pour lire tes cours.",
+          "cameraPermission": "Oris utilise l'appareil photo pour photographier tes cours."
         }
       ]
     ],
