@@ -7,6 +7,7 @@ import { FadeIn, useAnimatedNumber } from '../../components/motion';
 import { Avatar, Card, Divider, Empty, Skeleton, Screen, SectionTitle, Txt } from '../../components/ui';
 import { useLoader } from '../../hooks/useLoader';
 import { getGrades } from '../../store/cache';
+import { normalizeHome } from '../../store/home';
 import { useSession } from '../../store/session';
 import { alpha, colors, gradeColor } from '../../theme';
 import { computeAverages, currentPeriod } from '../../utils/averages';
@@ -49,6 +50,7 @@ export default function Accueil() {
   const tests = pending.filter((h) => h.isTest);
   const unread = (data?.messages ?? []).filter((m) => !m.read).length;
   const animatedAvg = useAnimatedNumber(loading ? null : avg?.general ?? null);
+  const sections = normalizeHome(profile?.home).filter((x) => x.on);
   const lastGrades = [...(data?.grades?.grades ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
 
   return (
@@ -73,7 +75,12 @@ export default function Accueil() {
         </Pressable>
       </View>
 
-      {/* Moyenne */}
+      {sections.map((sec, idx) => {
+        const gapTop = idx === 0 ? 0 : 10;
+        switch (sec.id) {
+          case 'moyenne':
+            return (
+              <View key="moyenne" style={{ marginTop: gapTop }}>
       <FadeIn delay={40}>
       <Card onPress={() => router.push('/notes')} style={{ padding: 20 }}>
         {loading ? (
@@ -116,18 +123,24 @@ export default function Accueil() {
         ) : null}
       </Card>
       </FadeIn>
-
-      {/* Raccourcis */}
+              </View>
+            );
+          case 'raccourcis':
+            return (
+              <View key="raccourcis" style={{ marginTop: gapTop }}>
       <FadeIn delay={110}>
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
         <Stat icon="book" label="Devoirs" value={loading ? null : pending.length} hint={tests.length ? `${tests.length} contrôle${tests.length > 1 ? 's' : ''}` : 'à rendre'} onPress={() => router.push('/devoirs')} />
         <Stat icon="mail" label="Messages" value={loading ? null : unread} hint={unread > 1 ? 'non lus' : 'non lu'} onPress={() => router.push('/messages')} />
       </View>
       </FadeIn>
-
-      {/* Oris cours */}
+              </View>
+            );
+          case 'fiches':
+            return (
+              <View key="fiches" style={{ marginTop: gapTop }}>
       <FadeIn delay={170}>
-        <Card onPress={() => router.push('/cours')} style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Card onPress={() => router.push('/cours')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <Icon name="cards" size={22} color={accent} />
           <View style={{ flex: 1 }}>
             <Txt variant="headline">Fiches de révision</Txt>
@@ -138,8 +151,11 @@ export default function Accueil() {
           <Icon name="chevronRight" size={16} color={colors.faint} />
         </Card>
       </FadeIn>
-
-      {/* Cours */}
+              </View>
+            );
+          case 'cours':
+            return (
+              <React.Fragment key="cours">
       <SectionTitle>{nextDay ? `Prochains cours · ${relativeDay(parseYmd(nextDay))}` : 'Prochains cours'}</SectionTitle>
       {loading ? <Card><Skeleton height={80} /></Card> : dayLessons.length ? (
         <FadeIn delay={230}>
@@ -165,8 +181,11 @@ export default function Accueil() {
       ) : (
         <Empty icon="calendar" title="Aucun cours à venir" text="Rien de prévu dans les 7 prochains jours." />
       )}
-
-      {/* Dernières notes */}
+              </React.Fragment>
+            );
+          case 'notes':
+            return (
+              <React.Fragment key="notes">
       {!loading && lastGrades.length ? (
         <>
           <SectionTitle>Dernières notes</SectionTitle>
@@ -195,6 +214,15 @@ export default function Accueil() {
           </FadeIn>
         </>
       ) : null}
+              </React.Fragment>
+            );
+          default:
+            return null;
+        }
+      })}
+      <Pressable onPress={() => router.push('/accueil-reglages')} hitSlop={8} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 24, opacity: pressed ? 0.5 : 1 })}>
+        <Txt variant="callout" color={accent}>Modifier l'accueil</Txt>
+      </Pressable>
     </Screen>
   );
 }

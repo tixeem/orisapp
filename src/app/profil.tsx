@@ -35,7 +35,7 @@ export default function ProfilScreen() {
   }
 
   async function save() {
-    await saveProfile({ ...p!, pseudo: p!.pseudo.trim() || student!.prenom });
+    await saveProfile({ ...p!, home: profile?.home ?? p!.home, pseudo: p!.pseudo.trim() || student!.prenom });
     if (isSetup) router.replace('/accueil');
     else router.back();
   }
@@ -153,6 +153,11 @@ export default function ProfilScreen() {
       <View style={{ marginTop: 28, gap: 10 }}>
         <Button label={isSetup ? 'Continuer' : 'Enregistrer'} onPress={save} style={{ backgroundColor: accent }} />
       </View>
+
+      <SectionTitle>Accueil</SectionTitle>
+      <Card padded={false}>
+        <ListRow icon="home" label="Personnaliser l'accueil" onPress={() => router.push('/accueil-reglages')} />
+      </Card>
 
       <SectionTitle>Compte</SectionTitle>
       <Card padded={false}>

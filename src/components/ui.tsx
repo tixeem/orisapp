@@ -90,6 +90,7 @@ export function Screen({
   }, [onRefresh, settle]);
 
   return (
+    <View style={[styles.screen, { paddingTop: header ? insets.top : 0 }]}>
     <ScrollView
       ref={scrollRef}
       onScroll={(e) => { offsetY.current = e.nativeEvent.contentOffset.y; }}
@@ -98,7 +99,7 @@ export function Screen({
       onScrollEndDrag={() => { dragging.current = false; if (!pulling) settle(); }}
       style={styles.screen}
       contentContainerStyle={{
-        paddingTop: header ? insets.top + 14 : 12,
+        paddingTop: header ? 14 : 12,
         paddingBottom: insets.bottom + 84,
         paddingHorizontal: 20,
       }}
@@ -123,6 +124,7 @@ export function Screen({
       ) : null}
       {children}
     </ScrollView>
+    </View>
   );
 }
 

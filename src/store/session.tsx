@@ -7,12 +7,15 @@ import {
 } from '../api/ecoledirecte';
 import type { Student } from '../api/types';
 import { ACCENTS, AccentName } from '../theme';
+import type { HomeSection } from './home';
 
 export type Profile = {
   pseudo: string;
   avatarUri: string | null;
   objectif: number;
   accent: AccentName;
+  /** Ordre et visibilité des blocs de l'accueil. */
+  home?: HomeSection[];
 };
 
 type Creds = { identifiant: string; motdepasse: string; fa: DoubleAuthKey[]; studentId?: number };
