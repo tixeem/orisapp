@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Animated, Image, Pressable, RefreshControl, ScrollView, StyleProp, StyleSheet, Text,
   TextStyle, View, ViewStyle,
@@ -52,21 +52,57 @@ export function Screen({
   right?: React.ReactNode;
   children: React.ReactNode;
   refreshing?: boolean;
-  onRefresh?: () => void;
+  onRefresh?: () => unknown;
   /** false pour les écrans affichés sous un en-tête de navigation natif. */
   header?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { accent } = useSession();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const offsetY = useRef(0);
+  const dragging = useRef(false);
+  const [pulling, setPulling] = useState(false);
+  void refreshing;
+  const busy = pulling;
+
+  // iOS laisse parfois le contenu décalé vers le bas après un « tirer pour
+  // actualiser » (quand le chargement finit trop vite ou pendant que le doigt
+  // tire encore). On garde l'indicateur au moins 700 ms, puis on remet
+  // l'écran en place si besoin.
+  const settle = useCallback(() => {
+    setTimeout(() => {
+      if (!dragging.current && offsetY.current < 0) scrollRef.current?.scrollTo({ y: 0, animated: true });
+    }, 350);
+  }, []);
+  const handleRefresh = useCallback(async () => {
+    if (!onRefresh) return;
+    setPulling(true);
+    const started = Date.now();
+    try {
+      await onRefresh();
+    } finally {
+      const wait = Math.max(0, 700 - (Date.now() - started));
+      setTimeout(() => {
+        setPulling(false);
+        settle();
+      }, wait);
+    }
+  }, [onRefresh, settle]);
+
   return (
     <ScrollView
+      ref={scrollRef}
+      onScroll={(e) => { offsetY.current = e.nativeEvent.contentOffset.y; }}
+      scrollEventThrottle={32}
+      onScrollBeginDrag={() => { dragging.current = true; }}
+      onScrollEndDrag={() => { dragging.current = false; if (!pulling) settle(); }}
       style={styles.screen}
       contentContainerStyle={{
         paddingTop: header ? insets.top + 14 : 12,
         paddingBottom: insets.bottom + 84,
         paddingHorizontal: 20,
       }}
-      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={accent} /> : undefined}
+      refreshControl={onRefresh ? <RefreshControl refreshing={busy} onRefresh={handleRefresh} tintColor={accent} /> : undefined}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       automaticallyAdjustKeyboardInsets
