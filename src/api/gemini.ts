@@ -69,25 +69,43 @@ export async function checkKey(key: string): Promise<void> {
   await listModels(key.trim());
 }
 
-const PROMPT = (opts: { subject?: string; level: 'courte' | 'complete'; classe?: string }) => `Tu es un professeur qui rédige des fiches de révision pour un élève${opts.classe ? ` de ${opts.classe}` : ''} en France.
-À partir du cours fourni (photos, PDF ou texte), rédige une fiche de révision ${opts.level === 'courte' ? "courte et synthétique (l'essentiel seulement)" : 'complète et détaillée'}, en français, claire et fidèle au cours.
-${opts.subject ? `La matière est : ${opts.subject}.` : 'Déduis la matière du contenu.'}
-N'invente rien qui ne soit pas dans le cours ou qui ne soit pas indispensable pour le comprendre.
-Si le cours est illisible ou vide, renvoie un titre "Cours illisible" et explique-le dans "resume".
+const PROMPT = (opts: { subject?: string; level: 'courte' | 'complete'; classe?: string }) => {
+  const court = opts.level === 'courte';
+  return `Tu es un excellent professeur${opts.classe ? ` de ${opts.classe}` : ''} en France. Tu rédiges une fiche de révision à partir du cours fourni (photos, PDF ou texte) pour qu'un élève puisse réviser seul et réussir son contrôle.
+${opts.subject ? `Matière : ${opts.subject}.` : 'Déduis la matière du contenu.'}
+Fiche ${court ? "COURTE : seulement l'essentiel, phrases très brèves" : 'COMPLÈTE : tout le cours, bien détaillé'}.
 
-Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, de cette forme :
+Règles de rédaction :
+- Reste fidèle au cours : n'invente pas de notion. Tu peux seulement reformuler plus clairement et ajouter un exemple simple si le cours n'en donne pas.
+- Suis l'ordre et le plan du cours. Une "partie" = une notion ou un paragraphe du cours.
+- Chaque point est une phrase courte et autonome (pas de pavé). ${court ? '2 à 4 points' : '3 à 7 points'} par partie.
+- Mets en gras 1 à 3 mots-clés par point avec **double astérisque**. Ne mets pas de gras ailleurs que dans les points, définitions et "à retenir".
+- Quand c'est utile, donne pour une partie ou une définition un exemple concret tiré du cours (citation, calcul, phrase, cas…).
+- Adapte la fiche à la matière : formules et méthodes en sciences/maths, dates et acteurs en histoire, règles et exemples en français/langues, notions et exemples en SVT/SES…
+- Les "cartes" sont des questions de révision variées (définition, explication, application, exemple à reconnaître), avec une réponse courte et précise.
+- Le "quiz" est un QCM : 3 ou 4 choix plausibles, une seule bonne réponse (son index dans "choix", à partir de 0), et une explication d'une phrase.
+- Écris en français correct, au tutoiement, sans emoji.
+Si le cours est illisible ou vide, renvoie le titre "Cours illisible" et explique-le dans "resume".
+
+Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour :
 {
   "titre": "titre court du chapitre",
   "matiere": "nom de la matière",
-  "resume": "résumé du cours en 2 à 4 phrases",
-  "parties": [{ "titre": "titre de la partie", "points": ["idée clé", "idée clé"] }],
-  "definitions": [{ "terme": "mot", "definition": "définition simple" }],
-  "formules": ["formule ou règle importante, avec sa signification"],
-  "dates": [{ "date": "date", "evenement": "ce qui s'est passé" }],
-  "a_retenir": ["les 3 à 6 choses les plus importantes"],
-  "cartes": [{ "question": "question de révision", "reponse": "réponse courte" }]
+  "resume": "l'idée générale du chapitre en 2 ou 3 phrases simples",
+  "parties": [{ "titre": "titre de la partie", "points": ["point avec **mot-clé**"], "exemple": "exemple concret ou chaîne vide" }],
+  "definitions": [{ "terme": "mot", "definition": "définition simple et exacte", "exemple": "exemple ou chaîne vide" }],
+  "formules": ["formule ou règle, avec la signification de chaque lettre ou condition d'utilisation"],
+  "dates": [{ "date": "date", "evenement": "ce qui s'est passé et pourquoi c'est important" }],
+  "methodes": [{ "titre": "Comment …", "etapes": ["étape 1", "étape 2"] }],
+  "pieges": ["erreur fréquente à éviter, et la bonne façon de faire"],
+  "astuces": ["moyen mnémotechnique ou astuce pour retenir"],
+  "a_retenir": ["les ${court ? '3 à 5' : '4 à 7'} choses les plus importantes"],
+  "cartes": [{ "question": "question", "reponse": "réponse courte" }],
+  "quiz": [{ "question": "question", "choix": ["A", "B", "C", "D"], "bonne": 0, "explication": "pourquoi" }]
 }
-Mets des tableaux vides pour les rubriques qui ne s'appliquent pas. Fais entre ${opts.level === 'courte' ? '6 et 10' : '10 et 20'} cartes de révision variées.`;
+Mets un tableau vide pour une rubrique qui ne s'applique pas à ce cours (par exemple pas de dates en maths).
+Fais ${court ? '6 à 10' : '12 à 20'} cartes et ${court ? '4 à 6' : '6 à 10'} questions de quiz.`;
+};
 
 function parseJson(text: string): Json {
   const clean = text.replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '').trim();
@@ -103,6 +121,8 @@ function parseJson(text: string): Json {
 
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+/** Texte sans le gras **…** (cartes et quiz s'affichent en texte simple). */
+const plain = (v: unknown) => str(v).replace(/\*\*(.+?)\*\*/g, '$1');
 
 function normalize(j: Json): Omit<GeneratedFiche, 'id' | 'createdAt' | 'source'> {
   return {
@@ -110,18 +130,34 @@ function normalize(j: Json): Omit<GeneratedFiche, 'id' | 'createdAt' | 'source'>
     subject: str(j.matiere),
     summary: str(j.resume),
     sections: arr<Json>(j.parties)
-      .map((p) => ({ title: str(p?.titre), points: arr<unknown>(p?.points).map(str).filter(Boolean) }))
+      .map((p) => ({
+        title: str(p?.titre),
+        points: arr<unknown>(p?.points).map(str).filter(Boolean),
+        example: str(p?.exemple) || undefined,
+      }))
       .filter((p) => p.title || p.points.length),
     definitions: arr<Json>(j.definitions)
-      .map((d) => ({ term: str(d?.terme), def: str(d?.definition) }))
+      .map((d) => ({ term: str(d?.terme), def: str(d?.definition), example: str(d?.exemple) || undefined }))
       .filter((d) => d.term && d.def),
+    methods: arr<Json>(j.methodes)
+      .map((m) => ({ title: str(m?.titre), steps: arr<unknown>(m?.etapes).map(str).filter(Boolean) }))
+      .filter((m) => m.steps.length),
+    pitfalls: arr<unknown>(j.pieges).map(str).filter(Boolean),
+    tips: arr<unknown>(j.astuces).map(str).filter(Boolean),
+    quiz: arr<Json>(j.quiz)
+      .map((x) => {
+        const choices = arr<unknown>(x?.choix).map(str).filter(Boolean).slice(0, 5);
+        const answer = Number(x?.bonne);
+        return { q: plain(x?.question), choices: choices.map(plain), answer: Number.isInteger(answer) ? answer : -1, why: str(x?.explication) };
+      })
+      .filter((x) => x.q && x.choices.length >= 2 && x.answer >= 0 && x.answer < x.choices.length),
     formulas: arr<unknown>(j.formules).map(str).filter(Boolean),
     dates: arr<Json>(j.dates)
       .map((d) => ({ date: str(d?.date), event: str(d?.evenement) }))
       .filter((d) => d.date && d.event),
     keyPoints: arr<unknown>(j.a_retenir).map(str).filter(Boolean),
     cards: arr<Json>(j.cartes)
-      .map((c) => ({ q: str(c?.question), a: str(c?.reponse) }))
+      .map((c) => ({ q: plain(c?.question), a: plain(c?.reponse) }))
       .filter((c) => c.q && c.a),
   };
 }

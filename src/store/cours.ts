@@ -77,11 +77,21 @@ export async function deleteFiche(studentId: number, id: string): Promise<void> 
 export function ficheToText(f: GeneratedFiche): string {
   const out: string[] = [`${f.title}${f.subject ? ` — ${f.subject}` : ''}`, ''];
   if (f.summary) out.push(f.summary, '');
-  for (const s of f.sections) out.push(s.title.toUpperCase(), ...s.points.map((p) => `• ${p}`), '');
-  if (f.definitions.length) out.push('DÉFINITIONS', ...f.definitions.map((d) => `${d.term} : ${d.def}`), '');
+  for (const s of f.sections) {
+    out.push(s.title.toUpperCase(), ...s.points.map((p) => `• ${p}`));
+    if (s.example) out.push(`  Exemple : ${s.example}`);
+    out.push('');
+  }
+  if (f.definitions.length) {
+    out.push('DÉFINITIONS', ...f.definitions.map((d) => `${d.term} : ${d.def}${d.example ? ` (ex. : ${d.example})` : ''}`), '');
+  }
+  for (const m of f.methods ?? []) out.push(`MÉTHODE — ${m.title}`, ...m.steps.map((x, i) => `${i + 1}. ${x}`), '');
+  if (f.pitfalls?.length) out.push('PIÈGES À ÉVITER', ...f.pitfalls.map((x) => `✗ ${x}`), '');
+  if (f.tips?.length) out.push('ASTUCES', ...f.tips.map((x) => `→ ${x}`), '');
   if (f.formulas.length) out.push('FORMULES', ...f.formulas.map((x) => `• ${x}`), '');
   if (f.dates.length) out.push('DATES', ...f.dates.map((d) => `${d.date} : ${d.event}`), '');
   if (f.keyPoints.length) out.push('À RETENIR', ...f.keyPoints.map((p) => `★ ${p}`), '');
   out.push('Rédigée avec Oris cours');
-  return out.join('\n');
+  // Le gras **…** n'a pas de sens dans un texte partagé.
+  return out.join('\n').replace(/\*\*(.+?)\*\*/g, '$1');
 }

@@ -10,7 +10,7 @@ import { Button, IconButton, Txt } from '../components/ui';
 import { getGeminiKey, setGeminiKey } from '../store/cours';
 import { useSession } from '../store/session';
 import { alpha, colors, radius, textOn } from '../theme';
-import { Input } from '../components/KeyboardDone';
+import { Input, KeyboardBar } from '../components/KeyboardDone';
 
 export default function GeminiSetup() {
   const insets = useSafeAreaInsets();
@@ -60,7 +60,8 @@ export default function GeminiSetup() {
   ];
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 44 : 0}>
       <View style={[styles.top, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 10 }]}>
         <IconButton icon="close" onPress={() => router.back()} />
         <Txt variant="headline" style={{ flex: 1, textAlign: 'center' }}>Clé Gemini</Txt>
@@ -123,6 +124,8 @@ export default function GeminiSetup() {
         </FadeIn>
       </ScrollView>
     </KeyboardAvoidingView>
+    <KeyboardBar />
+    </View>
   );
 }
 

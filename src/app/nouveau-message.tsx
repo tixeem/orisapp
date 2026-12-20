@@ -7,7 +7,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Contact } from '../api/types';
 import { Icon } from '../components/Icon';
-import { Input } from '../components/KeyboardDone';
+import { Input, KeyboardBar } from '../components/KeyboardDone';
 import { animateLayout } from '../components/motion';
 import { Button, Divider, ErrorBox, IconButton, Monogram, Txt } from '../components/ui';
 import { useLoader } from '../hooks/useLoader';
@@ -77,7 +77,8 @@ export default function NouveauMessage() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 44 : 0}>
       <View style={[s.top, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 10 }]}>
         <IconButton icon="close" onPress={close} />
         <Txt variant="headline" style={{ flex: 1, textAlign: 'center' }}>Nouveau message</Txt>
@@ -197,6 +198,8 @@ export default function NouveauMessage() {
         </Txt>
       </ScrollView>
     </KeyboardAvoidingView>
+    <KeyboardBar />
+    </View>
   );
 }
 

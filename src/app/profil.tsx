@@ -12,7 +12,7 @@ import { Button, Card, Divider, IconButton, ListRow, Monogram, SectionTitle, Txt
 import { DEFAULT_PROFILE, Profile, useSession } from '../store/session';
 import { ACCENT_LABELS, ACCENTS, AccentName, accentOf, colors, textOn } from '../theme';
 import { formatAvg } from '../utils/text';
-import { Input } from '../components/KeyboardDone';
+import { Input, KeyboardBar } from '../components/KeyboardDone';
 
 export default function ProfilScreen() {
   const insets = useSafeAreaInsets();
@@ -59,11 +59,13 @@ export default function ProfilScreen() {
   const name = p.pseudo || student.prenom;
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ padding: 20, paddingTop: (isSetup ? insets.top : 0) + 20, paddingBottom: insets.bottom + 40 }}
       keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
     >
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Txt variant="largeTitle" style={{ flex: 1 }}>{isSetup ? 'Ton profil' : 'Profil'}</Txt>
@@ -222,6 +224,8 @@ export default function ProfilScreen() {
         Oris 1.0 · Application indépendante, non affiliée à École Directe
       </Txt>
     </ScrollView>
+    <KeyboardBar />
+    </View>
   );
 }
 

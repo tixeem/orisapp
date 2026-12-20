@@ -115,10 +115,18 @@ export type GeneratedFiche = {
   title: string;
   subject: string;
   summary: string;
-  sections: { title: string; points: string[] }[];
-  definitions: { term: string; def: string }[];
+  sections: { title: string; points: string[]; example?: string }[];
+  definitions: { term: string; def: string; example?: string }[];
   formulas: string[];
   dates: { date: string; event: string }[];
   keyPoints: string[];
   cards: { q: string; a: string }[];
+  /** Méthodes / savoir-faire, étape par étape. */
+  methods?: { title: string; steps: string[] }[];
+  /** Erreurs fréquentes à éviter. */
+  pitfalls?: string[];
+  /** Astuces pour mémoriser. */
+  tips?: string[];
+  /** Quiz à choix multiples (index de la bonne réponse). */
+  quiz?: { q: string; choices: string[]; answer: number; why: string }[];
 };

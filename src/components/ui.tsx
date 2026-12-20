@@ -8,6 +8,7 @@ import { alpha, colors, textOn, hashColor, initials, radius, type, TypeName } fr
 import { useSession } from '../store/session';
 import { Icon, IconName } from './Icon';
 import { FadeIn, PressScale, useTabEnter } from './motion';
+import { KeyboardBar } from './KeyboardDone';
 import { useFocusEffect } from 'expo-router';
 
 /* ---------- Texte ---------- */
@@ -127,6 +128,7 @@ export function Screen({
       ) : null}
       {children}
     </ScrollView>
+    <KeyboardBar />
     </Animated.View>
   );
 }
