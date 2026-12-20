@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { checkKey, GEMINI_KEY_URL } from '../api/gemini';
 import { Icon } from '../components/Icon';
@@ -10,6 +10,7 @@ import { Button, IconButton, Txt } from '../components/ui';
 import { getGeminiKey, setGeminiKey } from '../store/cours';
 import { useSession } from '../store/session';
 import { alpha, colors, radius } from '../theme';
+import { Input } from '../components/KeyboardDone';
 
 export default function GeminiSetup() {
   const insets = useSafeAreaInsets();
@@ -65,7 +66,8 @@ export default function GeminiSetup() {
         <Txt variant="headline" style={{ flex: 1, textAlign: 'center' }}>Clé Gemini</Txt>
         <View style={{ width: 36 }} />
       </View>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30 }} keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive">
         <FadeIn>
           <View style={[styles.badge, { backgroundColor: alpha(accent, 0.16) }]}>
             <Icon name="key" color={accent} size={26} />
@@ -91,13 +93,14 @@ export default function GeminiSetup() {
           <Button label="Ouvrir Google AI Studio" icon="share" variant="secondary" onPress={() => Linking.openURL(GEMINI_KEY_URL)} style={{ marginTop: 22 }} />
 
           <View style={styles.field}>
-            <TextInput
+            <Input
               value={key}
               onChangeText={(t) => {
                 setKey(t);
                 setSaved(false);
               }}
               placeholder="Colle ta clé ici (AIza…)"
+          returnKeyType="done"
               placeholderTextColor={colors.faint}
               autoCapitalize="none"
               autoCorrect={false}

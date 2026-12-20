@@ -10,6 +10,7 @@ import { Logo } from '../components/Logo';
 import { Button, Card, Txt } from '../components/ui';
 import { useSession } from '../store/session';
 import { alpha, colors, radius } from '../theme';
+import { Input } from '../components/KeyboardDone';
 
 export default function Login() {
   const insets = useSafeAreaInsets();
@@ -61,6 +62,7 @@ export default function Login() {
       <ScrollView
         contentContainerStyle={{ flexGrow: 1, padding: 24, paddingTop: insets.top + 48, paddingBottom: insets.bottom + 24 }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
       >
         <View style={{ alignItems: 'center', marginBottom: 36 }}>
           <Logo size={72} />
@@ -101,7 +103,7 @@ export default function Login() {
         ) : (
           <View style={{ gap: 12 }}>
             <Field icon="user">
-              <TextInput
+              <Input
                 placeholder="Identifiant"
                 placeholderTextColor={colors.faint}
                 value={id}
@@ -116,7 +118,7 @@ export default function Login() {
               />
             </Field>
             <Field icon="lock">
-              <TextInput
+              <Input
                 ref={pwRef}
                 placeholder="Mot de passe"
                 placeholderTextColor={colors.faint}

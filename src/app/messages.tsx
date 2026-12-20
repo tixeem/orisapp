@@ -1,12 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { Card, Divider, Empty, ErrorBox, Monogram, Screen, Segmented, SkeletonList, Txt } from '../components/ui';
 import { useLoader } from '../hooks/useLoader';
 import { useSession } from '../store/session';
 import { colors, radius } from '../theme';
 import { MONTHS_SHORT, parseYmd, sameDay } from '../utils/date';
+import { Input } from '../components/KeyboardDone';
 
 type Filter = 'tous' | 'nonlus';
 
@@ -51,10 +52,11 @@ export default function Messages() {
     >
       <View style={s.search}>
         <Icon name="search" size={18} color={colors.muted} />
-        <TextInput
+        <Input
           value={query}
           onChangeText={setQuery}
           placeholder="Rechercher"
+          returnKeyType="done"
           placeholderTextColor={colors.faint}
           style={{ flex: 1, color: colors.text, fontSize: 16, height: '100%' }}
           clearButtonMode="while-editing"

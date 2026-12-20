@@ -68,6 +68,8 @@ export function Screen({
       }}
       refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={accent} /> : undefined}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
     >
       {onBack ? (
         <View style={{ marginBottom: 10, alignSelf: 'flex-start' }}>

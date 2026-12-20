@@ -1,13 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Button, Card, Divider, IconButton, ListRow, Monogram, SectionTitle, Txt } from '../components/ui';
 import { DEFAULT_PROFILE, Profile, useSession } from '../store/session';
 import { ACCENT_LABELS, ACCENTS, AccentName, colors } from '../theme';
 import { formatAvg } from '../utils/text';
+import { Input } from '../components/KeyboardDone';
 
 export default function ProfilScreen() {
   const insets = useSafeAreaInsets();
@@ -58,6 +59,7 @@ export default function ProfilScreen() {
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ padding: 20, paddingTop: (isSetup ? insets.top : 0) + 20, paddingBottom: insets.bottom + 40 }}
       keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
     >
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Txt variant="largeTitle" style={{ flex: 1 }}>{isSetup ? 'Ton profil' : 'Profil'}</Txt>
@@ -91,10 +93,11 @@ export default function ProfilScreen() {
 
       <SectionTitle>Nom affiché</SectionTitle>
       <Card padded={false}>
-        <TextInput
+        <Input
           value={p.pseudo}
           onChangeText={(v) => set('pseudo', v)}
           placeholder={student.prenom}
+          returnKeyType="done"
           placeholderTextColor={colors.faint}
           maxLength={24}
           style={s.input}

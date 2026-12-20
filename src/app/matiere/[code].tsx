@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { Grade } from '../../api/types';
 import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, Divider, ErrorBox, Screen, SectionTitle, SkeletonList, Txt } from '../../components/ui';
@@ -11,6 +11,7 @@ import { alpha, colors, gradeColor, radius } from '../../theme';
 import { computeAverages, noteNeeded } from '../../utils/averages';
 import { parseYmd, shortDate } from '../../utils/date';
 import { formatAvg, parseFrNumber } from '../../utils/text';
+import { Input } from '../../components/KeyboardDone';
 
 export default function Matiere() {
   const { code, period } = useLocalSearchParams<{ code: string; period: string }>();
@@ -156,7 +157,7 @@ function Field({ label, value, onChange, flex = 1 }: { label: string; value: str
   return (
     <View style={{ flex, gap: 6 }}>
       <Txt variant="caption" muted>{label}</Txt>
-      <TextInput
+      <Input
         value={value}
         onChangeText={onChange}
         keyboardType="decimal-pad"

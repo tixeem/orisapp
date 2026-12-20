@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { GeminiError, generateFiche } from '../../api/gemini';
 import type { CoursSource, GeneratedFiche } from '../../api/types';
 import { Icon, IconName } from '../../components/Icon';
@@ -15,6 +15,7 @@ import { getGeminiKey, loadFiches, saveFiche } from '../../store/cours';
 import { useSession } from '../../store/session';
 import { alpha, colors, hashColor, radius } from '../../theme';
 import { relativeDay } from '../../utils/date';
+import { Input } from '../../components/KeyboardDone';
 
 type Tab = 'creer' | 'fiches';
 type Level = 'courte' | 'complete';
@@ -185,7 +186,7 @@ export default function Cours() {
 
             {showText ? (
               <FadeIn>
-                <TextInput
+                <Input
                   value={text}
                   onChangeText={setText}
                   multiline
@@ -368,10 +369,11 @@ function History({ fiches, onCreate }: { fiches: GeneratedFiche[]; onCreate: () 
     <>
       <View style={styles.search}>
         <Icon name="search" color={colors.muted} size={17} />
-        <TextInput
+        <Input
           value={q}
           onChangeText={setQ}
           placeholder="Rechercher une fiche, une notion…"
+          returnKeyType="done"
           placeholderTextColor={colors.faint}
           style={{ flex: 1, color: colors.text, fontSize: 15, paddingVertical: 0 }}
           clearButtonMode="while-editing"
