@@ -268,6 +268,7 @@ export class EDClient {
           name: prettySubject(d.discipline),
           coef: parseFrNumber(d.coef) ?? 1,
           teacher: (d.professeurs ?? []).map((x: Json) => prettyPerson(x.nom)).join(', '),
+          classAverage: parseFrNumber(d.moyenneClasse),
         }));
     }
     const grades: Grade[] = (data.notes ?? []).map((n: Json, i: number) => ({

@@ -38,6 +38,8 @@ export type SubjectInfo = {
   name: string;
   coef: number;
   teacher: string;
+  /** Moyenne de classe officielle de la matière (École Directe), si fournie. */
+  classAverage?: number | null;
 };
 
 export type GradesData = {

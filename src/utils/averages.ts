@@ -28,7 +28,11 @@ export function computeAverages(data: GradesData, period: string, extra: Grade[]
   const grades = [...data.grades.filter((g) => g.period === period), ...extra.filter((g) => g.period === period)];
   const known: SubjectInfo[] = data.subjects[period] ?? [];
   const byCode = new Map<string, SubjectAverage>();
-  for (const s of known) byCode.set(s.code, { ...s, average: null, classAverage: null, grades: [] });
+  const official = new Map<string, number | null>();
+  for (const s of known) {
+    official.set(s.code, s.classAverage ?? null);
+    byCode.set(s.code, { code: s.code, name: s.name, coef: s.coef, teacher: s.teacher, average: null, classAverage: null, grades: [] });
+  }
   for (const g of grades) {
     if (!byCode.has(g.subjectCode)) {
       byCode.set(g.subjectCode, { code: g.subjectCode, name: g.subject, coef: 1, teacher: '', average: null, classAverage: null, grades: [] });
@@ -39,16 +43,20 @@ export function computeAverages(data: GradesData, period: string, extra: Grade[]
     s.grades.sort((a, b) => b.date.localeCompare(a.date));
     const valid = s.grades.filter(counts);
     s.average = weighted(valid.map((g) => ({ v: on20(g), w: g.coef })));
-    s.classAverage = weighted(
+    // Moyenne de classe de la matière : celle d'École Directe si elle existe,
+    // sinon calculée à partir de la moyenne de classe de chaque devoir.
+    s.classAverage = official.get(s.code) ?? weighted(
       valid.filter((g) => g.classAvg != null && !g.simulated).map((g) => ({ v: (g.classAvg! / g.outOf) * 20, w: g.coef })),
     );
   }
   const subjects = [...byCode.values()].filter((s) => s.grades.length > 0);
   const subjectWeight = (s: SubjectAverage) => (s.coef > 0 ? s.coef : 1);
   const general = weighted(subjects.filter((s) => s.average != null).map((s) => ({ v: s.average!, w: subjectWeight(s) })));
-  const classGeneral =
-    data.classAverage[period] ??
-    weighted(subjects.filter((s) => s.classAverage != null).map((s) => ({ v: s.classAverage!, w: subjectWeight(s) })));
+  // Moyenne générale de la classe calculée exactement comme la tienne : mêmes matières,
+  // mêmes coefficients. (La moyenne générale envoyée par École Directe n'est pas toujours
+  // présente et ne porte pas sur les mêmes matières : la comparaison sautait de 12 à 14.)
+  const compared = subjects.filter((s) => s.average != null && s.classAverage != null);
+  const classGeneral = weighted(compared.map((s) => ({ v: s.classAverage!, w: subjectWeight(s) })));
   return { subjects, general, classGeneral, grades };
 }
 
