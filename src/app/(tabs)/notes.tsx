@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { LineChart } from '../../components/charts';
 import { GradeMask } from '../../components/GradeMask';
 import { Icon } from '../../components/Icon';
-import { Slide, useAnimatedNumber } from '../../components/motion';
+import { PressScale, Slide, useAnimatedNumber } from '../../components/motion';
 import { Card, Chips, Divider, Empty, ErrorBox, Skeleton, SkeletonList, Screen, SectionTitle, Txt } from '../../components/ui';
 import { useLoader } from '../../hooks/useLoader';
 import { getGrades } from '../../store/cache';
@@ -97,6 +97,19 @@ export default function Notes() {
             </View>
           </Card>
           </GradeMask>
+
+          <PressScale onPress={() => router.push({ pathname: '/simulateur', params: { period: period ?? '' } })} style={{ marginTop: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surface, borderRadius: 14, padding: 16 }}>
+              <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: alpha(accent, 0.16), alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="target" size={18} color={accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Txt variant="headline">Simuler ma moyenne</Txt>
+                <Txt variant="caption" muted style={{ fontWeight: '400' }}>Et si j'avais telle note dans telle matière ?</Txt>
+              </View>
+              <Icon name="chevronRight" size={16} color={colors.faint} />
+            </View>
+          </PressScale>
 
           <SectionTitle right={res?.subjects.length ? <Txt variant="caption" muted>{res.subjects.length} matières</Txt> : undefined}>
             Matières

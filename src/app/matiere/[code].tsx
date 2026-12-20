@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Grade } from '../../api/types';
@@ -90,6 +90,9 @@ export default function Matiere() {
                 <Compare label="Moyenne générale" from={base?.general} to={withSims?.general} />
                 <Pressable onPress={() => { animateLayout(); setSims([]); }} hitSlop={8}>
                   <Txt variant="callout" color={accent} weight="600" style={{ marginTop: 4 }}>Effacer les simulations</Txt>
+                </Pressable>
+                <Pressable onPress={() => router.push({ pathname: '/simulateur', params: { period, code } })} hitSlop={8}>
+                  <Txt variant="callout" color={accent} weight="600">Simuler plusieurs matières</Txt>
                 </Pressable>
               </View>
             ) : null}

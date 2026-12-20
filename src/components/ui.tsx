@@ -259,7 +259,7 @@ export function Chips<T extends string>({ options, value, onChange }: {
             onPress={() => onChange(o.value)}
             style={[styles.chip, active && { backgroundColor: accent, borderColor: accent }]}
           >
-            <Txt variant="callout" weight="600" color={active ? '#fff' : colors.muted}>{o.label}</Txt>
+            <Txt variant="callout" weight="600" color={active ? textOn(accent) : colors.muted}>{o.label}</Txt>
           </PressScale>
         );
       })}
