@@ -71,6 +71,9 @@ async function post(
       },
       body: `data=${encodeURIComponent(JSON.stringify(data ?? {}))}`,
       cache: 'no-store',
+      // Sur iPhone, React Native ajoute sinon tous les cookies stockés (anciens GTK compris)
+      // devant le nôtre : École Directe ne reconnaît plus le jeton et répond 505.
+      credentials: 'omit',
     });
   } catch {
     throw new EDError(-1, "Impossible de joindre École Directe. Vérifie ta connexion.");
@@ -98,6 +101,7 @@ async function getGtk(): Promise<Gtk> {
     res = await fetch(`${BASE}/login.awp?gtk=1&v=${API_VERSION}&_=${Date.now()}`, {
       headers: { 'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache' },
       cache: 'no-store',
+      credentials: 'omit',
     });
   } catch {
     throw new EDError(-1, "Impossible de joindre École Directe. Vérifie ta connexion.");
