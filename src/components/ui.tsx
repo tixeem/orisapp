@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alpha, colors, textOn, hashColor, initials, radius, type, TypeName } from '../theme';
 import { useSession } from '../store/session';
 import { Icon, IconName } from './Icon';
-import { FadeIn, PressScale } from './motion';
+import { FadeIn, PressScale, useTabEnter } from './motion';
+import { useFocusEffect } from 'expo-router';
 
 /* ---------- Texte ---------- */
 
@@ -58,6 +59,8 @@ export function Screen({
 }) {
   const insets = useSafeAreaInsets();
   const { accent } = useSession();
+  const enter = useTabEnter();
+  useFocusEffect(enter.run);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const offsetY = useRef(0);
   const dragging = useRef(false);
@@ -90,7 +93,7 @@ export function Screen({
   }, [onRefresh, settle]);
 
   return (
-    <View style={[styles.screen, { paddingTop: header ? insets.top : 0 }]}>
+    <Animated.View style={[styles.screen, { paddingTop: header ? insets.top : 0 }, enter.style]}>
     <ScrollView
       ref={scrollRef}
       onScroll={(e) => { offsetY.current = e.nativeEvent.contentOffset.y; }}
@@ -124,7 +127,7 @@ export function Screen({
       ) : null}
       {children}
     </ScrollView>
-    </View>
+    </Animated.View>
   );
 }
 

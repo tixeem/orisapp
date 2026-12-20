@@ -2,6 +2,7 @@
  * Petites briques d'animation basées sur l'API Animated de React Native
  * (pilote natif quand c'est possible, donc fluide même sur de vieux iPhone).
  */
+import { Href, router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -62,10 +63,10 @@ export function Check({ checked, color, size = 24 }: { checked: boolean; color: 
 }
 
 /**
- * Apparition en fondu court, sans glissement ni effet cascade
- * (les délais sont ignorés : l'interface ne doit pas « s'animer » toute seule).
+ * Apparition douce : fondu + légère remontée. Le délai crée un petit décalage
+ * entre les blocs, volontairement court (plafonné) pour rester discret.
  */
-export function FadeIn({ children, style }: {
+export function FadeIn({ children, style, delay = 0, distance = 10 }: {
   children: React.ReactNode; delay?: number; distance?: number; style?: StyleProp<ViewStyle>;
 }) {
   const v = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
@@ -73,20 +74,74 @@ export function FadeIn({ children, style }: {
     if (reduceMotion) return;
     Animated.timing(v, {
       toValue: 1,
-      duration: 180,
-      easing: Easing.out(Easing.quad),
+      duration: 340,
+      delay: Math.min(delay * 0.6, 160),
+      easing: Easing.bezier(0.2, 0.8, 0.2, 1),
       useNativeDriver: true,
     }).start();
-  }, [v]);
+  }, [v, delay]);
   return (
     <Animated.View
       style={[style, {
         opacity: v,
+        transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [Math.min(distance, 12), 0] }) }],
       }]}
     >
       {children}
     </Animated.View>
   );
+}
+
+/**
+ * Sens du dernier changement d'onglet (1 = vers la droite, -1 = vers la gauche).
+ * La barre d'onglets le renseigne, l'écran qui apparaît le consomme.
+ */
+export const tabNav = { dir: 0, pending: false, index: 0 };
+
+const TAB_ORDER = ['accueil', 'notes', 'cours', 'devoirs', 'planning'];
+
+/** Ouvre un onglet depuis un écran (ex. carte de l'accueil) avec le bon sens de glissement. */
+export function goToTab(name: string) {
+  const i = TAB_ORDER.indexOf(name);
+  if (i >= 0 && i !== tabNav.index) {
+    tabNav.dir = i > tabNav.index ? 1 : -1;
+    tabNav.pending = true;
+  }
+  router.navigate(`/${name}` as Href);
+}
+
+/**
+ * Glissement de l'écran quand on change d'onglet, dans le sens du mouvement,
+ * comme une page qu'on tourne. Renvoie le style animé à poser sur l'écran.
+ */
+export function useTabEnter() {
+  // Écran monté par un changement d'onglet : il part caché pour éviter un flash.
+  const v = useRef(new Animated.Value(tabNav.pending && !reduceMotion ? 0 : 1)).current;
+  const d = useRef(new Animated.Value(tabNav.dir * 34)).current;
+  const run = React.useCallback(() => {
+    if (tabNav.pending) {
+      tabNav.pending = false;
+      if (!reduceMotion) {
+        d.setValue(tabNav.dir * 34);
+        v.setValue(0);
+        Animated.spring(v, { toValue: 1, useNativeDriver: true, stiffness: 260, damping: 28, mass: 0.9 }).start();
+      }
+    } else {
+      v.setValue(1);
+    }
+    return () => {
+      // On quitte cet onglet pour un autre : on le cache pour son prochain retour.
+      if (tabNav.pending && !reduceMotion) v.setValue(0);
+    };
+  }, [v, d]);
+  const style = {
+    opacity: v,
+    transform: [
+      { translateX: Animated.multiply(v.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), d) },
+      { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.985, 1] }) },
+    ],
+  };
+  return { style, run };
 }
 
 /** Zone cliquable qui « s'enfonce » légèrement au toucher, avec retour haptique. */

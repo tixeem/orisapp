@@ -6,6 +6,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../../components/Icon';
+import { tabNav } from '../../components/motion';
 import { useSession } from '../../store/session';
 import { alpha, colors } from '../../theme';
 
@@ -79,15 +80,20 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg }, animation: 'shift' }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg }, animation: 'none' }}
       tabBar={({ state, navigateToTab }) => {
         const index = TABS.findIndex((t) => t.name === state.routes[state.index]?.name);
+        tabNav.index = Math.max(0, index);
         return (
           <TabBar
             index={Math.max(0, index)}
             onSelect={(i) => {
               const route = state.routes.find((r) => r.name === TABS[i].name);
-              if (route && i !== index) navigateToTab(route.key);
+              if (route && i !== index) {
+                tabNav.dir = i > index ? 1 : -1;
+                tabNav.pending = true;
+                navigateToTab(route.key);
+              }
             }}
           />
         );

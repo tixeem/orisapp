@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Ring } from '../../components/charts';
 import { GradeMask } from '../../components/GradeMask';
 import { Icon, IconName } from '../../components/Icon';
-import { FadeIn, useAnimatedNumber } from '../../components/motion';
+import { FadeIn, goToTab, useAnimatedNumber } from '../../components/motion';
 import { Avatar, Card, Divider, Empty, Skeleton, Screen, SectionTitle, Txt } from '../../components/ui';
 import { useLoader } from '../../hooks/useLoader';
 import { getGrades } from '../../store/cache';
@@ -84,7 +84,7 @@ export default function Accueil() {
               <View key="moyenne" style={{ marginTop: gapTop }}>
       <FadeIn delay={40}>
       <GradeMask>
-      <Card onPress={() => router.push('/notes')} style={{ padding: 20 }}>
+      <Card onPress={() => goToTab('notes')} style={{ padding: 20 }}>
         {loading ? (
           <View style={{ gap: 12 }}>
             <Skeleton width={120} height={12} />
@@ -133,7 +133,7 @@ export default function Accueil() {
               <View key="raccourcis" style={{ marginTop: gapTop }}>
       <FadeIn delay={110}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Stat icon="book" label="Devoirs" value={loading ? null : pending.length} hint={tests.length ? `${tests.length} contrôle${tests.length > 1 ? 's' : ''}` : 'à rendre'} onPress={() => router.push('/devoirs')} />
+        <Stat icon="book" label="Devoirs" value={loading ? null : pending.length} hint={tests.length ? `${tests.length} contrôle${tests.length > 1 ? 's' : ''}` : 'à rendre'} onPress={() => goToTab('devoirs')} />
         <Stat icon="mail" label="Messages" value={loading ? null : unread} hint={unread > 1 ? 'non lus' : 'non lu'} onPress={() => router.push('/messages')} />
       </View>
       </FadeIn>
@@ -143,7 +143,7 @@ export default function Accueil() {
             return (
               <View key="fiches" style={{ marginTop: gapTop }}>
       <FadeIn delay={170}>
-        <Card onPress={() => router.push('/cours')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Card onPress={() => goToTab('cours')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <Icon name="cards" size={22} color={accent} />
           <View style={{ flex: 1 }}>
             <Txt variant="headline">Fiches de révision</Txt>
@@ -162,7 +162,7 @@ export default function Accueil() {
       <SectionTitle>{nextDay ? `Prochains cours · ${relativeDay(parseYmd(nextDay))}` : 'Prochains cours'}</SectionTitle>
       {loading ? <Card><Skeleton height={80} /></Card> : dayLessons.length ? (
         <FadeIn delay={230}>
-        <Card padded={false} onPress={() => router.push('/planning')}>
+        <Card padded={false} onPress={() => goToTab('planning')}>
           {dayLessons.map((l, i) => (
             <View key={l.id}>
               {i > 0 ? <Divider inset={76} /> : null}
@@ -194,7 +194,7 @@ export default function Accueil() {
           <SectionTitle>Dernières notes</SectionTitle>
           <FadeIn delay={290}>
           <GradeMask>
-          <Card padded={false} onPress={() => router.push('/notes')}>
+          <Card padded={false} onPress={() => goToTab('notes')}>
             {lastGrades.map((g, i) => {
               const v = g.value != null ? (g.value / g.outOf) * 20 : null;
               return (

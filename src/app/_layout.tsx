@@ -17,8 +17,14 @@ export default function RootLayout() {
             headerStyle: { backgroundColor: colors.bg },
             headerTintColor: colors.text,
             headerShadowVisible: false,
+            // Retour en glissant depuis n'importe où sur l'écran, comme dans les apps Apple.
+            fullScreenGestureEnabled: true,
+            animationDuration: 320,
           }}
         >
+          <Stack.Screen name="index" options={{ animation: 'fade' }} />
+          <Stack.Screen name="login" options={{ animation: 'fade' }} />
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen name="profil" options={{ presentation: 'modal' }} />
           <Stack.Screen name="fiche/[id]" options={{ headerShown: true, title: '', headerBackTitle: 'Cours' }} />
           <Stack.Screen name="revision" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />
