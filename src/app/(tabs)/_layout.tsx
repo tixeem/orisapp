@@ -2,8 +2,8 @@ import { BlurView } from 'expo-blur';
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/tabs';
 import * as Haptics from 'expo-haptics';
-import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../../components/Icon';
 import { useSession } from '../../store/session';
@@ -16,6 +16,20 @@ const TABS: { name: string; label: string; icon: IconName }[] = [
   { name: 'devoirs', label: 'Devoirs', icon: 'book' },
   { name: 'planning', label: 'Planning', icon: 'calendar' },
 ];
+
+/** L'icône de l'onglet choisi fait un petit rebond. */
+function TabIcon({ focused, children }: { focused: boolean; children: React.ReactNode }) {
+  const v = useRef(new Animated.Value(1)).current;
+  const prev = useRef(focused);
+  useEffect(() => {
+    if (focused && !prev.current) {
+      v.setValue(0.82);
+      Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 14 }).start();
+    }
+    prev.current = focused;
+  }, [focused, v]);
+  return <Animated.View style={{ transform: [{ scale: v }] }}>{children}</Animated.View>;
+}
 
 /** Barre d'onglets façon iOS : pleine largeur, floutée, filet en haut. */
 function TabBar({ index, onSelect }: { index: number; onSelect: (i: number) => void }) {
@@ -37,7 +51,9 @@ function TabBar({ index, onSelect }: { index: number; onSelect: (i: number) => v
             accessibilityState={{ selected: focused }}
             accessibilityLabel={tab.label}
           >
-            <Icon name={tab.icon} color={focused ? accent : colors.faint} size={25} strokeWidth={focused ? 2.1 : 1.8} />
+            <TabIcon focused={focused}>
+              <Icon name={tab.icon} color={focused ? accent : colors.faint} size={25} strokeWidth={focused ? 2.1 : 1.8} />
+            </TabIcon>
             <Text style={[s.label, { color: focused ? accent : colors.faint }]}>{tab.label}</Text>
           </Pressable>
         );
@@ -63,7 +79,7 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg }, animation: 'shift' }}
       tabBar={({ state, navigateToTab }) => {
         const index = TABS.findIndex((t) => t.name === state.routes[state.index]?.name);
         return (

@@ -2,8 +2,7 @@ import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import type { Homework } from '../../api/types';
-import { Icon } from '../../components/Icon';
-import { FadeIn } from '../../components/motion';
+import { animateLayout, Check, FadeIn } from '../../components/motion';
 import { Badge, Card, Divider, Empty, ErrorBox, Screen, Segmented, SectionTitle, SkeletonList, Txt } from '../../components/ui';
 import { WeekBar } from '../../components/WeekBar';
 import { useLoader } from '../../hooks/useLoader';
@@ -63,7 +62,7 @@ export default function Devoirs() {
             { value: 'controles', label: 'Contrôles', count: tests },
           ]}
           value={filter}
-          onChange={setFilter}
+          onChange={(f) => { animateLayout(); setFilter(f); }}
         />
       </View>
       {toggleError ? <Txt variant="callout" color={colors.bad} style={{ marginTop: 10 }}>{toggleError}</Txt> : null}
@@ -89,18 +88,11 @@ export default function Devoirs() {
                   <View key={h.id}>
                     {i > 0 ? <Divider inset={54} /> : null}
                     <Pressable
-                      onPress={() => setOpen(open === h.id ? null : h.id)}
+                      onPress={() => { animateLayout(); setOpen(open === h.id ? null : h.id); }}
                       style={({ pressed }) => [{ flexDirection: 'row', gap: 14, padding: 16 }, pressed && { backgroundColor: colors.surface2 }]}
                     >
-                      <Pressable
-                        onPress={() => toggle(h)}
-                        hitSlop={12}
-                        style={{
-                          width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1,
-                          borderColor: h.done ? colors.good : colors.faint, backgroundColor: h.done ? colors.good : 'transparent',
-                        }}
-                      >
-                        {h.done ? <Icon name="check" size={13} color="#fff" strokeWidth={3} /> : null}
+                      <Pressable onPress={() => toggle(h)} hitSlop={12} style={{ marginTop: 1 }}>
+                        <Check checked={h.done} color={colors.good} />
                       </Pressable>
                       <View style={{ flex: 1, gap: 4, opacity: h.done ? 0.5 : 1 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

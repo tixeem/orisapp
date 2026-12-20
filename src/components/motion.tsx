@@ -4,13 +4,61 @@
  */
 import * as Haptics from 'expo-haptics';
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, PressableProps, StyleProp, StyleSheet, ViewStyle } from 'react-native';
+import {
+  AccessibilityInfo, Animated, Easing, LayoutAnimation, Platform, Pressable, PressableProps, StyleProp, StyleSheet, UIManager, View, ViewStyle,
+} from 'react-native';
+import { Icon } from './Icon';
 
 /** Propriétés de placement qui doivent s'appliquer au conteneur cliquable, pas au contenu. */
 const OUTER = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'width', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical', 'position', 'top', 'left', 'right', 'bottom'] as const;
 
 let reduceMotion = false;
 AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { reduceMotion = v; }).catch(() => {});
+AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => { reduceMotion = v; });
+if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
+
+/**
+ * Anime le prochain changement de mise en page (éléments qui apparaissent, disparaissent
+ * ou se déplacent dans une liste). À appeler juste avant la mise à jour d'état.
+ */
+export function animateLayout(duration = 240) {
+  if (reduceMotion || Platform.OS === 'web') return;
+  LayoutAnimation.configureNext({
+    duration,
+    create: { type: 'easeInEaseOut', property: 'opacity' },
+    update: { type: 'spring', springDamping: 0.85 },
+    delete: { type: 'easeInEaseOut', property: 'opacity' },
+  });
+}
+
+/** Case à cocher ronde qui se remplit avec un petit rebond. */
+export function Check({ checked, color, size = 24 }: { checked: boolean; color: string; size?: number }) {
+  const v = useRef(new Animated.Value(checked ? 1 : 0)).current;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current || reduceMotion) {
+      first.current = false;
+      v.setValue(checked ? 1 : 0);
+      return;
+    }
+    Animated.spring(v, { toValue: checked ? 1 : 0, useNativeDriver: true, speed: 22, bounciness: 12 }).start();
+  }, [checked, v]);
+  return (
+    <View style={{ width: size, height: size }}>
+      <View style={{ position: 'absolute', inset: 0, borderRadius: size / 2, borderWidth: 2, borderColor: '#636366' }} />
+      <Animated.View
+        style={{
+          position: 'absolute', inset: 0, borderRadius: size / 2, backgroundColor: color,
+          alignItems: 'center', justifyContent: 'center',
+          opacity: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
+          transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],
+        }}
+      >
+        <Icon name="check" size={size * 0.55} color="#fff" strokeWidth={3} />
+      </Animated.View>
+    </View>
+  );
+}
 
 /**
  * Apparition en fondu court, sans glissement ni effet cascade

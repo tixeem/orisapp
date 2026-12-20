@@ -2,12 +2,12 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { GeminiError, generateFiche } from '../../api/gemini';
 import type { CoursSource, GeneratedFiche } from '../../api/types';
 import { Icon, IconName } from '../../components/Icon';
-import { FadeIn, PressScale } from '../../components/motion';
+import { animateLayout, FadeIn, PressScale } from '../../components/motion';
 import { Button, Card, Chips, Empty, Screen, Segmented, SectionTitle, Txt } from '../../components/ui';
 import { getGrades } from '../../store/cache';
 import { getGeminiKey, loadFiches, saveFiche } from '../../store/cours';
@@ -77,6 +77,7 @@ export default function Cours() {
         name: a.fileName ?? `Photo ${files.length + i + 1}`,
         uri: a.uri,
       }));
+    animateLayout();
     setSources((s) => [...s, ...imgs].slice(0, 12));
   }
 
@@ -88,6 +89,7 @@ export default function Cours() {
     if (a.size && a.size > MAX_BYTES) return setError('Ce PDF est trop lourd (15 Mo maximum).');
     try {
       const data = a.base64 ?? (a.uri.startsWith('data:') ? a.uri : await new File(a.uri).base64());
+      animateLayout();
       setSources((s) => [...s, { kind: 'pdf', mimeType: 'application/pdf', base64: data.replace(/^data:[^,]*,/, ''), name: a.name }]);
     } catch {
       setError("Impossible de lire ce PDF. Réessaie depuis l'app Fichiers.");
@@ -152,7 +154,7 @@ export default function Cours() {
               <SourceBtn icon="camera" label="Photo" onPress={() => addPhotos(true)} delay={0} />
               <SourceBtn icon="image" label="Galerie" onPress={() => addPhotos(false)} delay={50} />
               <SourceBtn icon="file" label="PDF" onPress={addPdf} delay={100} />
-              <SourceBtn icon="text" label="Texte" active={showText} onPress={() => setShowText((v) => !v)} delay={150} />
+              <SourceBtn icon="text" label="Texte" active={showText} onPress={() => { animateLayout(); setShowText((v) => !v); }} delay={150} />
             </View>
 
             {files.length ? (
@@ -172,7 +174,7 @@ export default function Cours() {
                       )}
                       <Pressable
                         hitSlop={8}
-                        onPress={() => setSources((s) => s.filter((x) => x !== f))}
+                        onPress={() => { animateLayout(); setSources((s) => s.filter((x) => x !== f)); }}
                         style={styles.remove}
                       >
                         <Icon name="close" size={11} color="#fff" strokeWidth={3} />
@@ -258,8 +260,9 @@ function SourceBtn({ icon, label, onPress, active, delay }: {
   );
 }
 
-/** Attente pendant la rédaction : indicateur système et étape en cours. */
+/** Attente pendant la rédaction : barre qui avance (sans jamais finir seule) et étape en cours. */
 function Generating({ count }: { count: number }) {
+  const { accent } = useSession();
   const steps = [
     count > 1 ? `Lecture de tes ${count} documents` : 'Lecture de ton cours',
     'Repérage des notions importantes',
@@ -268,16 +271,29 @@ function Generating({ count }: { count: number }) {
     'Création des cartes de révision',
   ];
   const [step, setStep] = useState(0);
+  const bar = useRef(new Animated.Value(0)).current;
+  const fade = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    const t = setInterval(() => setStep((s) => Math.min(s + 1, steps.length - 1)), 4000);
+    // Rapide au début puis de plus en plus lent : la barre reste crédible même si Gemini met du temps.
+    Animated.timing(bar, { toValue: 0.92, duration: 28000, easing: Easing.out(Easing.exp), useNativeDriver: false }).start();
+    const t = setInterval(() => {
+      Animated.timing(fade, { toValue: 0, duration: 150, useNativeDriver: true }).start(() => {
+        setStep((s) => Math.min(s + 1, steps.length - 1));
+        Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+      });
+    }, 4000);
     return () => clearInterval(t);
-  }, [steps.length]);
+  }, [bar, fade, steps.length]);
   return (
-    <View style={{ alignItems: 'center', paddingVertical: 72 }}>
-      <ActivityIndicator size="large" color={colors.muted} />
-      <Txt variant="headline" style={{ marginTop: 20 }}>Rédaction de ta fiche</Txt>
-      <Txt variant="callout" muted style={{ marginTop: 4 }}>{steps[step]}…</Txt>
-      <Txt variant="caption" color={colors.faint} style={{ marginTop: 16 }}>En général entre 10 et 30 secondes.</Txt>
+    <View style={{ paddingVertical: 64, paddingHorizontal: 12 }}>
+      <Txt variant="headline">Rédaction de ta fiche</Txt>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surface2, marginTop: 14, overflow: 'hidden' }}>
+        <Animated.View style={{ height: 6, borderRadius: 3, backgroundColor: accent, width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
+      </View>
+      <Animated.View style={{ opacity: fade }}>
+        <Txt variant="callout" muted style={{ marginTop: 10 }}>{steps[step]}…</Txt>
+      </Animated.View>
+      <Txt variant="caption" color={colors.faint} style={{ marginTop: 22 }}>En général entre 10 et 30 secondes. Tu peux rester sur cet écran.</Txt>
     </View>
   );
 }
@@ -343,7 +359,7 @@ function History({ fiches, onCreate }: { fiches: GeneratedFiche[]; onCreate: () 
         <Icon name="search" color={colors.muted} size={17} />
         <Input
           value={q}
-          onChangeText={setQ}
+          onChangeText={(t) => { animateLayout(160); setQ(t); }}
           placeholder="Rechercher une fiche, une notion…"
           returnKeyType="done"
           placeholderTextColor={colors.faint}
@@ -353,7 +369,7 @@ function History({ fiches, onCreate }: { fiches: GeneratedFiche[]; onCreate: () 
       </View>
       {subjects.length > 1 ? (
         <View style={{ marginTop: 12 }}>
-          <Chips options={[{ value: '', label: 'Toutes' }, ...subjects.map((s) => ({ value: s, label: s }))]} value={subject} onChange={setSubject} />
+          <Chips options={[{ value: '', label: 'Toutes' }, ...subjects.map((s) => ({ value: s, label: s }))]} value={subject} onChange={(v) => { animateLayout(); setSubject(v); }} />
         </View>
       ) : null}
       <View style={{ gap: 10, marginTop: 14 }}>
