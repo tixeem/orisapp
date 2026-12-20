@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Grade, GradesData } from '../api/types';
 import { Ring } from '../components/charts';
 import { Icon } from '../components/Icon';
-import { Input, KeyboardBar } from '../components/KeyboardDone';
+
 import { animateLayout, FadeIn, PressScale, useAnimatedNumber } from '../components/motion';
 import { Button, Card, Divider, ErrorBox, IconButton, SectionTitle, SkeletonList, Txt } from '../components/ui';
 import { useLoader } from '../hooks/useLoader';
@@ -14,9 +14,9 @@ import { getGrades } from '../store/cache';
 import { useSession } from '../store/session';
 import { alpha, colors, gradeColor, radius, textOn } from '../theme';
 import { computeAverages, currentPeriod } from '../utils/averages';
-import { formatAvg, parseFrNumber } from '../utils/text';
+import { formatAvg } from '../utils/text';
+import { ValueSlider } from '../components/ValueSlider';
 
-const QUICK = [8, 10, 12, 14, 16, 18, 20];
 
 /** Note /20 qu'il faudrait dans une matière (coef donné) pour atteindre l'objectif, en tenant compte des simulations. */
 function neededFor(data: GradesData, period: string, sims: Grade[], code: string, target: number, coef: number) {
@@ -40,27 +40,31 @@ export default function Simulateur() {
   const objectif = profile?.objectif ?? 14;
 
   const [sims, setSims] = useState<Grade[]>([]);
-  const [code, setCode] = useState<string | undefined>(params.code);
-  const [val, setVal] = useState('');
-  const [outOf, setOutOf] = useState('20');
-  const [coef, setCoef] = useState('1');
+  const [picked, setCode] = useState<string | undefined>(params.code);
+  const [note, setNote] = useState(12);
+  const [c, setC] = useState(1);
 
   const base = useMemo(() => (data && period ? computeAverages(data, period) : null), [data, period]);
-  const sim = useMemo(() => (data && period ? computeAverages(data, period, sims) : null), [data, period, sims]);
 
-  // Matière choisie par défaut : la première de la liste.
-  useEffect(() => {
-    if (!code && base?.subjects.length) setCode(base.subjects[0].code);
-  }, [base, code]);
+  // Matière choisie : celle touchée, sinon la première de la liste.
+  const code = picked ?? base?.subjects[0]?.code;
 
   const subjects = base?.subjects ?? [];
   const chosen = subjects.find((s) => s.code === code);
-  const v = parseFrNumber(val);
-  const o = parseFrNumber(outOf) ?? 20;
-  const c = parseFrNumber(coef) ?? 1;
-  const valid = !!chosen && v != null && v >= 0 && o > 0 && v <= o && c > 0;
+  const valid = !!chosen && !!period;
 
-  const shown = useAnimatedNumber(sim?.general ?? null, 600);
+  // Note en cours de réglage : elle compte déjà dans l'aperçu, en direct.
+  const draft = useMemo<Grade | null>(() => (chosen && period ? {
+    id: 'draft', subjectCode: chosen.code, subject: chosen.name, title: 'Aperçu', value: note,
+    raw: String(note).replace('.', ','), outOf: 20, coef: c, date: '9999-12-31', period,
+    classAvg: null, significant: true, simulated: true,
+  } : null), [chosen, period, note, c]);
+  const sim = useMemo(
+    () => (data && period ? computeAverages(data, period, draft ? [...sims, draft] : sims) : null),
+    [data, period, sims, draft],
+  );
+
+  const shown = useAnimatedNumber(sim?.general ?? null, 250);
   const delta = sim?.general != null && base?.general != null ? sim.general - base.general : 0;
   const needed = useMemo(
     () => (data && period && chosen ? neededFor(data, period, sims, chosen.code, objectif, c) : null),
@@ -72,15 +76,7 @@ export default function Simulateur() {
     if (!valid || !chosen) return;
     animateLayout(240);
     if (Platform.OS === 'ios') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setSims([
-      ...sims,
-      {
-        id: `sim-${Date.now()}`, subjectCode: chosen.code, subject: chosen.name, title: 'Note simulée',
-        value: v!, raw: String(v).replace('.', ','), outOf: o, coef: c, date: '9999-12-31', period: period!,
-        classAvg: null, significant: true, simulated: true,
-      },
-    ]);
-    setVal('');
+    setSims([...sims, { ...draft!, id: `sim-${Date.now()}`, title: 'Note simulée' }]);
   }
 
   function remove(id: string) {
@@ -89,7 +85,7 @@ export default function Simulateur() {
   }
 
   // Matières touchées par les simulations : avant → après.
-  const touched = [...new Set(sims.map((x) => x.subjectCode))].map((k) => ({
+  const touched = [...new Set([...sims, ...(draft ? [draft] : [])].map((x) => x.subjectCode))].map((k) => ({
     code: k,
     name: subjects.find((s) => s.code === k)?.name ?? '',
     from: base?.subjects.find((s) => s.code === k)?.average ?? null,
@@ -119,21 +115,17 @@ export default function Simulateur() {
               <Card style={{ padding: 20 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                   <View style={{ flex: 1 }}>
-                    <Txt variant="overline" muted>{sims.length ? 'Moyenne simulée' : 'Moyenne actuelle'}</Txt>
+                    <Txt variant="overline" muted>Moyenne simulée</Txt>
                     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 }}>
                       <Txt variant="display" num>{formatAvg(shown ?? sim?.general)}</Txt>
                       <Txt variant="headline" muted>/20</Txt>
                     </View>
-                    {sims.length ? (
-                      <Txt variant="callout" muted style={{ marginTop: 2 }}>
-                        Avant {formatAvg(base.general)} ·{' '}
-                        <Txt variant="callout" weight="600" color={delta >= 0 ? colors.good : colors.bad}>
-                          {delta >= 0 ? '+' : '−'}{formatAvg(Math.abs(delta), 2)}
-                        </Txt>
+                    <Txt variant="callout" muted style={{ marginTop: 2 }}>
+                      Actuelle {formatAvg(base.general)} ·{' '}
+                      <Txt variant="callout" weight="600" color={delta >= 0 ? colors.good : colors.bad}>
+                        {delta >= 0 ? '+' : '−'}{formatAvg(Math.abs(delta), 2)}
                       </Txt>
-                    ) : (
-                      <Txt variant="callout" muted style={{ marginTop: 2 }}>Ajoute une note pour voir l'effet</Txt>
-                    )}
+                    </Txt>
                   </View>
                   <Ring value={sim?.general ?? 0} max={objectif} size={88} stroke={8} color={reached ? colors.good : accent}>
                     <Txt variant="headline" num>{formatAvg(objectif, 1)}</Txt>
@@ -176,27 +168,21 @@ export default function Simulateur() {
             </ScrollView>
 
             {/* Note */}
-            <SectionTitle>Note</SectionTitle>
-            <Card style={{ gap: 14 }}>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Field label="Note" value={val} onChange={setVal} flex={1.4} big />
-                <Field label="Sur" value={outOf} onChange={setOutOf} />
-                <Field label="Coef." value={coef} onChange={setCoef} />
+            <SectionTitle>Note et coefficient</SectionTitle>
+            <Card style={{ gap: 6 }}>
+              <View style={s.sliderHead}>
+                <Txt variant="callout" muted>Note</Txt>
+                <Txt variant="title" num color={gradeColor(note)}>
+                  {formatAvg(note, note % 1 ? 1 : 0)}<Txt variant="callout" muted>/20</Txt>
+                </Txt>
               </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                {QUICK.map((n) => {
-                  const on = v === n && o === 20;
-                  return (
-                    <Pressable
-                      key={n}
-                      onPress={() => { setVal(String(n)); setOutOf('20'); }}
-                      style={({ pressed }) => [s.quick, on && { backgroundColor: alpha(accent, 0.2), borderColor: accent }, pressed && { opacity: 0.6 }]}
-                    >
-                      <Txt variant="callout" weight="600" num color={on ? accent : gradeColor(n)}>{n}</Txt>
-                    </Pressable>
-                  );
-                })}
+              <ValueSlider value={note} min={0} max={20} step={0.5} color={gradeColor(note)} onChange={setNote} ticks={[0, 5, 10, 15, 20]} />
+              <View style={[s.sliderHead, { marginTop: 10 }]}>
+                <Txt variant="callout" muted>Coefficient</Txt>
+                <Txt variant="title" num>{formatAvg(c, c % 1 ? 1 : 0)}</Txt>
               </View>
+              <ValueSlider value={c} min={0.5} max={5} step={0.5} color={accent} onChange={setC} ticks={[1, 2, 3, 4, 5]} />
+              <View style={{ height: 12 }} />
               <Button label={chosen ? `Ajouter en ${chosen.name}` : 'Ajouter'} icon="plus" onPress={add} disabled={!valid} />
               {chosen ? (
                 <View style={[s.hint, { backgroundColor: alpha(reached ? colors.good : accent, 0.1) }]}>
@@ -247,30 +233,11 @@ export default function Simulateur() {
             ) : null}
 
             <Txt variant="caption" muted style={{ marginTop: 18, textAlign: 'center', fontWeight: '400' }}>
-              Simulation sur ton téléphone uniquement : rien n'est envoyé à École Directe.
+              Simulation sur ton téléphone uniquement : rien n&apos;est envoyé à École Directe.
             </Txt>
           </>
         )}
       </ScrollView>
-      <KeyboardBar />
-    </View>
-  );
-}
-
-function Field({ label, value, onChange, flex = 1, big }: {
-  label: string; value: string; onChange: (v: string) => void; flex?: number; big?: boolean;
-}) {
-  return (
-    <View style={{ flex, gap: 6 }}>
-      <Txt variant="caption" muted>{label}</Txt>
-      <Input
-        value={value}
-        onChangeText={onChange}
-        keyboardType="decimal-pad"
-        placeholder="—"
-        placeholderTextColor={colors.faint}
-        style={[s.input, big && { fontSize: 22 }]}
-      />
     </View>
   );
 }
@@ -281,14 +248,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.md, backgroundColor: colors.surface,
     borderWidth: 1, borderColor: colors.surface, maxWidth: 200,
   },
-  input: {
-    height: 50, borderRadius: radius.sm, backgroundColor: colors.surface2, color: colors.text, fontSize: 17,
-    paddingHorizontal: 12, fontWeight: '600', fontVariant: ['tabular-nums'],
-  },
-  quick: {
-    width: 40, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'transparent',
-  },
+  sliderHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   hint: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   badge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },

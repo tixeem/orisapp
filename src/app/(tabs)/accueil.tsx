@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import React from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Ring } from '../../components/charts';
 import { GradeMask } from '../../components/GradeMask';
@@ -9,8 +9,9 @@ import { Avatar, Card, Divider, Empty, Skeleton, Screen, SectionTitle, Txt } fro
 import { useLoader } from '../../hooks/useLoader';
 import { getGrades } from '../../store/cache';
 import { normalizeHome } from '../../store/home';
+import { formatClock, formatMinutes, getLog, getSession, stats, timeLeft, WorkSession } from '../../store/travail';
 import { useSession } from '../../store/session';
-import { alpha, colors, gradeColor } from '../../theme';
+import { alpha, colors, gradeColor, textOn } from '../../theme';
 import { computeAverages, currentPeriod } from '../../utils/averages';
 import { addDays, hm, longDate, parseYmd, relativeDay, shortDate, ymd } from '../../utils/date';
 import { formatAvg } from '../../utils/text';
@@ -139,6 +140,14 @@ export default function Accueil() {
       </FadeIn>
               </View>
             );
+          case 'travail':
+            return (
+              <View key="travail" style={{ marginTop: gapTop }}>
+                <FadeIn delay={140}>
+                  <WorkCard studentId={student?.id} accent={accent} />
+                </FadeIn>
+              </View>
+            );
           case 'fiches':
             return (
               <View key="fiches" style={{ marginTop: gapTop }}>
@@ -226,7 +235,7 @@ export default function Accueil() {
         }
       })}
       <Pressable onPress={() => router.push('/accueil-reglages')} hitSlop={8} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 24, opacity: pressed ? 0.5 : 1 })}>
-        <Txt variant="callout" color={accent}>Modifier l'accueil</Txt>
+        <Txt variant="callout" color={accent}>Modifier l&apos;accueil</Txt>
       </Pressable>
     </Screen>
   );
@@ -247,6 +256,54 @@ function Stat({ icon, label, value, hint, onPress }: {
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10 }}>
           <Txt variant="largeTitle" num>{Math.round(shown ?? value)}</Txt>
           <Txt variant="callout" muted>{hint}</Txt>
+        </View>
+      )}
+    </Card>
+  );
+}
+
+/** Carte « Espace travail » : temps restant si une session tourne, sinon le total du jour. */
+function WorkCard({ studentId, accent }: { studentId?: number; accent: string }) {
+  const [session, setSession] = useState<WorkSession | null>(null);
+  const [today, setToday] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!studentId) return;
+      getSession(studentId).then(setSession);
+      getLog(studentId).then((l) => setToday(stats(l).todayMin));
+    }, [studentId]),
+  );
+
+  const running = session != null && session.pausedLeft == null;
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+
+  const left = session ? timeLeft(session, now) : 0;
+  const active = session != null && (left > 0 || session.pausedLeft != null);
+
+  return (
+    <Card onPress={() => router.push('/travail')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: alpha(accent, 0.16), alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="clock" size={20} color={accent} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Txt variant="headline">Espace travail</Txt>
+        <Txt variant="callout" muted numberOfLines={1}>
+          {active
+            ? `${session!.pausedLeft != null ? 'En pause' : 'En cours'} · ${session!.subject || 'Session libre'}`
+            : today > 0 ? `${formatMinutes(today)} aujourd'hui` : 'Choisis un temps et concentre-toi'}
+        </Txt>
+      </View>
+      {active ? (
+        <Txt variant="headline" num color={accent}>{formatClock(left)}</Txt>
+      ) : (
+        <View style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: accent }}>
+          <Txt variant="callout" weight="600" color={textOn(accent)}>Commencer</Txt>
         </View>
       )}
     </Card>

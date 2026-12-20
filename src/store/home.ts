@@ -1,10 +1,11 @@
 import type { IconName } from '../components/Icon';
 
-export type HomeSectionId = 'moyenne' | 'raccourcis' | 'fiches' | 'cours' | 'notes';
+export type HomeSectionId = 'moyenne' | 'travail' | 'raccourcis' | 'fiches' | 'cours' | 'notes';
 export type HomeSection = { id: HomeSectionId; on: boolean };
 
 export const HOME_SECTIONS: Record<HomeSectionId, { label: string; hint: string; icon: IconName }> = {
   moyenne: { label: 'Moyenne générale', hint: 'Moyenne et objectif', icon: 'target' },
+  travail: { label: 'Espace travail', hint: 'Minuteur de travail', icon: 'clock' },
   raccourcis: { label: 'Devoirs et messages', hint: 'À rendre et non lus', icon: 'book' },
   fiches: { label: 'Fiches de révision', hint: 'Accès à Oris cours', icon: 'cards' },
   cours: { label: 'Prochains cours', hint: 'Le prochain jour', icon: 'calendar' },
@@ -23,6 +24,9 @@ export function normalizeHome(list?: HomeSection[] | null): HomeSection[] {
       out.push({ id: s.id, on: s.on !== false });
     }
   }
-  for (const s of DEFAULT_HOME) if (!seen.has(s.id)) out.push(s);
+  // Une nouvelle section apparaît à sa place par défaut, pas tout en bas.
+  DEFAULT_HOME.forEach((s, i) => {
+    if (!seen.has(s.id)) out.splice(Math.min(i, out.length), 0, s);
+  });
   return out;
 }
