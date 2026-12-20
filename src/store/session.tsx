@@ -154,10 +154,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     async answer2fa(challenge, rawChoice) {
       const c = creds.current;
       if (!c) throw new EDError(0, 'Recommence la connexion.');
-      const key = await answerDoubleAuth(challenge.token, rawChoice);
-      const r = await login(c.identifiant, c.motdepasse, [key]);
-      if (r.kind !== 'ok') throw new EDError(250, 'La vérification a échoué, réessaie.');
-      await finishLogin(r.token, r.students, { ...c, fa: [key] });
+      const { key, result } = await answerDoubleAuth(challenge, rawChoice, c.identifiant, c.motdepasse);
+      await finishLogin(result.token, result.students, { ...c, fa: [key] });
     },
     async switchStudent(id) {
       const s = students.find((x) => x.id === id);

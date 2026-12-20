@@ -13,7 +13,8 @@ import { decodeBase64, htmlToText, parseFrNumber, prettyPerson, prettySubject } 
 import { schoolYear } from '../utils/date';
 
 const BASE = 'https://api.ecoledirecte.com/v3';
-const API_VERSION = '4.75.0';
+/** Version du site École Directe envoyée avec chaque requête (paramètre `v`). */
+const API_VERSION = '8.1.0';
 const USER_AGENT =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
@@ -23,8 +24,15 @@ export class EDError extends Error {
   }
   /** Le jeton a expiré : il faut se reconnecter. */
   get isAuthError() {
-    return this.code === 520 || this.code === 525 || this.code === 516;
+    return this.code === 520 || this.code === 525 || this.code === 516 || this.code === 401;
   }
+}
+
+/** Message d'erreur lisible, avec le code École Directe pour le diagnostic. */
+function edError(json: Json, fallback: string): EDError {
+  const code = typeof json.code === 'number' ? json.code : 0;
+  const base = (json.message || fallback).trim();
+  return new EDError(code, code ? `${base} (code ${code})` : base);
 }
 
 export type DoubleAuthKey = { cn: string; cv: string };
@@ -32,14 +40,17 @@ export type DoubleAuthKey = { cn: string; cv: string };
 export type LoginOk = { kind: 'ok'; token: string; students: Student[] };
 export type LoginNeeds2FA = {
   kind: '2fa';
-  token: string;
   question: string;
   /** Propositions décodées (affichage) et brutes (à renvoyer au serveur). */
   choices: { label: string; raw: string }[];
+  /** État interne de la vérification (jetons et GTK). */
+  session: AuthSession;
 };
 export type LoginResult = LoginOk | LoginNeeds2FA;
 
 type Json = Record<string, any>;
+type AuthSession = { gtk: Gtk; xToken: string; faToken: string };
+type Gtk = { value: string; cookie: string };
 
 async function post(
   path: string,
@@ -59,6 +70,7 @@ async function post(
         ...headers,
       },
       body: `data=${encodeURIComponent(JSON.stringify(data ?? {}))}`,
+      cache: 'no-store',
     });
   } catch {
     throw new EDError(-1, "Impossible de joindre École Directe. Vérifie ta connexion.");
@@ -68,27 +80,47 @@ async function post(
   try {
     json = JSON.parse(text);
   } catch {
-    throw new EDError(res.status || -1, 'Réponse inattendue du serveur École Directe.');
+    throw new EDError(res.status || -1, `Réponse inattendue du serveur École Directe (HTTP ${res.status}).`);
   }
   return { json, headers: res.headers };
 }
 
-/** Récupère le jeton anti-robot "GTK" demandé avant la connexion. */
-async function getGtk(): Promise<string | null> {
+/**
+ * Récupère le jeton anti-robot "GTK" exigé avant la connexion.
+ * École Directe pose deux cookies (GTK et un second de même valeur) : on renvoie
+ * la valeur pour l'en-tête X-Gtk et tous les cookies pour l'en-tête Cookie.
+ * Sans lui, le serveur répond « identifiant ou mot de passe invalide ».
+ */
+async function getGtk(): Promise<Gtk> {
+  let res: Response;
   try {
-    const res = await fetch(`${BASE}/login.awp?gtk=1&v=${API_VERSION}`, {
-      headers: { 'User-Agent': USER_AGENT },
+    // Paramètre unique + no-store : sur iPhone, une réponse en cache n'aurait pas de cookie neuf.
+    res = await fetch(`${BASE}/login.awp?gtk=1&v=${API_VERSION}&_=${Date.now()}`, {
+      headers: { 'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache' },
+      cache: 'no-store',
     });
-    const cookie = res.headers.get('set-cookie') ?? '';
-    const m = cookie.match(/GTK=([^;,\s]+)/);
-    return m ? m[1] : null;
   } catch {
-    return null;
+    throw new EDError(-1, "Impossible de joindre École Directe. Vérifie ta connexion.");
   }
+  const raw = res.headers.get('set-cookie') ?? '';
+  // Plusieurs Set-Cookie peuvent arriver fusionnés, séparés par des virgules.
+  const pairs = raw
+    .split(/,\s*(?=[^;,=\s]+=)/)
+    .map((c) => c.split(';')[0].trim())
+    .filter((c) => c.includes('='));
+  const gtk = pairs.find((c) => c.startsWith('GTK='))?.slice(4);
+  if (!gtk) {
+    throw new EDError(-2, "École Directe n'a pas fourni son jeton de sécurité (GTK). Réessaie dans un instant.");
+  }
+  return { value: gtk, cookie: pairs.join('; ') };
+}
+
+function gtkHeaders(gtk: Gtk): Record<string, string> {
+  return { 'X-Gtk': gtk.value, Cookie: gtk.cookie };
 }
 
 function tokenFrom(json: Json, headers: Headers): string {
-  return json.token || headers.get('x-token') || headers.get('2fa-token') || '';
+  return headers.get('x-token') || json.token || '';
 }
 
 function studentsFromAccount(json: Json): Student[] {
@@ -120,50 +152,85 @@ function studentsFromAccount(json: Json): Student[] {
   return students;
 }
 
+function loginBody(identifiant: string, motdepasse: string, fa: DoubleAuthKey[]) {
+  const last = fa[fa.length - 1];
+  return {
+    identifiant,
+    motdepasse,
+    isRelogin: false,
+    uuid: '',
+    fa,
+    // Certains serveurs attendent aussi la clé de double authentification à plat.
+    ...(last ? { cn: last.cn, cv: last.cv } : {}),
+  };
+}
+
+function okResult(json: Json, headers: Headers): LoginOk {
+  const students = studentsFromAccount(json);
+  if (!students.length) throw new EDError(0, 'Aucun élève trouvé sur ce compte.');
+  return { kind: 'ok', token: tokenFrom(json, headers), students };
+}
+
 export async function login(
   identifiant: string,
   motdepasse: string,
   fa: DoubleAuthKey[] = [],
 ): Promise<LoginResult> {
   const gtk = await getGtk();
-  const gtkHeaders: Record<string, string> = gtk ? { 'X-Gtk': gtk, Cookie: `GTK=${gtk}` } : {};
-  const { json, headers } = await post(
-    '/login.awp',
-    '',
-    { identifiant, motdepasse, isRelogin: false, uuid: '', fa },
-    gtkHeaders,
-  );
-  const token = tokenFrom(json, headers);
+  const { json, headers } = await post('/login.awp', '', loginBody(identifiant, motdepasse, fa), gtkHeaders(gtk));
 
-  if (json.code === 200) {
-    const students = studentsFromAccount(json);
-    if (!students.length) throw new EDError(0, 'Aucun élève trouvé sur ce compte.');
-    return { kind: 'ok', token, students };
-  }
+  if (json.code === 200) return okResult(json, headers);
   if (json.code === 250) {
-    // Double authentification : question type "Quel est ton mois de naissance ?"
-    const auth = { 'X-Token': token, '2FA-Token': token };
-    const q = await post('/connexion/doubleauth.awp', 'verbe=get', {}, auth);
-    if (q.json.code !== 200) throw new EDError(q.json.code, q.json.message || 'Double authentification impossible.');
+    // Double authentification : question type « Quel est ton mois de naissance ? ».
+    // Les jetons de cette étape arrivent dans les en-têtes x-token et 2fa-token.
+    const xToken = headers.get('x-token') || json.token || '';
+    const faToken = headers.get('2fa-token') || xToken;
+    const q = await post('/connexion/doubleauth.awp', 'verbe=get', {}, {
+      ...gtkHeaders(gtk), 'X-Token': xToken, '2FA-Token': faToken,
+    });
+    if (q.json.code !== 200) throw edError(q.json, 'Double authentification impossible.');
     const props: string[] = q.json.data?.propositions ?? [];
     return {
       kind: '2fa',
-      token: tokenFrom(q.json, q.headers) || token,
       question: decodeBase64(q.json.data?.question),
       choices: props.map((raw) => ({ raw, label: decodeBase64(raw) })),
+      session: {
+        gtk,
+        xToken: q.headers.get('x-token') || xToken,
+        faToken: q.headers.get('2fa-token') || faToken,
+      },
     };
   }
-  throw new EDError(json.code ?? 0, json.message || 'Identifiant ou mot de passe incorrect.');
+  throw edError(json, 'Identifiant ou mot de passe incorrect.');
 }
 
-/** Envoie la réponse à la question de sécurité et renvoie la clé à rejouer au login. */
-export async function answerDoubleAuth(token: string, rawChoice: string): Promise<DoubleAuthKey> {
-  const auth = { 'X-Token': token, '2FA-Token': token };
-  const { json } = await post('/connexion/doubleauth.awp', 'verbe=post', { choix: rawChoice }, auth);
-  if (json.code !== 200 || !json.data?.cn) {
-    throw new EDError(json.code ?? 0, json.message || 'Mauvaise réponse à la question de sécurité.');
-  }
-  return { cn: json.data.cn, cv: json.data.cv };
+/**
+ * Répond à la question de sécurité puis termine la connexion.
+ * Renvoie aussi la clé (cn/cv) à garder pour les prochaines connexions.
+ */
+export async function answerDoubleAuth(
+  challenge: LoginNeeds2FA,
+  rawChoice: string,
+  identifiant: string,
+  motdepasse: string,
+): Promise<{ key: DoubleAuthKey; result: LoginOk }> {
+  const { gtk, xToken, faToken } = challenge.session;
+  const a = await post('/connexion/doubleauth.awp', 'verbe=post', { choix: rawChoice }, {
+    ...gtkHeaders(gtk), 'X-Token': xToken, '2FA-Token': faToken,
+  });
+  if (a.json.code !== 200 || !a.json.data?.cn) throw edError(a.json, 'Mauvaise réponse à la question de sécurité.');
+  const key: DoubleAuthKey = { cn: a.json.data.cn, cv: a.json.data.cv };
+
+  const f = await post('/login.awp', '', loginBody(identifiant, motdepasse, [key]), {
+    ...gtkHeaders(gtk),
+    'X-Token': a.headers.get('x-token') || xToken,
+    '2FA-Token': a.headers.get('2fa-token') || faToken,
+  });
+  if (f.json.code === 200) return { key, result: okResult(f.json, f.headers) };
+  // Repli : connexion complète avec un GTK neuf et la clé obtenue.
+  const r = await login(identifiant, motdepasse, [key]);
+  if (r.kind === 'ok') return { key, result: r };
+  throw edError(f.json, 'La vérification a échoué, réessaie.');
 }
 
 /** Client authentifié. Le jeton est renouvelé à chaque réponse. */
@@ -174,7 +241,7 @@ export class EDClient {
     const { json, headers } = await post(path, query, data, { 'X-Token': this.token });
     const t = tokenFrom(json, headers);
     if (t) this.token = t;
-    if (json.code !== 200) throw new EDError(json.code ?? 0, json.message || 'Erreur École Directe.');
+    if (json.code !== 200) throw edError(json, 'Erreur École Directe.');
     return json.data;
   }
 
