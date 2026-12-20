@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Icon } from '../../components/Icon';
-import { FadeIn } from '../../components/motion';
+import { Pulse, Slide, SwipeArea } from '../../components/motion';
 import { Badge, Card, Empty, ErrorBox, Screen, SkeletonList, Txt } from '../../components/ui';
 import { WeekBar } from '../../components/WeekBar';
 import { useLoader } from '../../hooks/useLoader';
@@ -18,7 +18,19 @@ function initialDay() {
 
 export default function Planning() {
   const { api } = useSession();
-  const [day, setDay] = useState(initialDay);
+  const [day, setDayState] = useState(initialDay);
+  const [dir, setDir] = useState(1);
+  const setDay = (d: Date) => {
+    setDir(d.getTime() >= day.getTime() ? 1 : -1);
+    setDayState(d);
+  };
+  /** Jour de classe suivant / précédent (on saute le week-end). */
+  const shiftDay = (n: number) => {
+    let d = addDays(day, n);
+    while (d.getDay() === 0 || d.getDay() === 6) d = addDays(d, n);
+    setDay(d);
+  };
+  const now = new Date();
   const monday = startOfWeek(day);
   const { data, error, loading, refreshing, refresh, reload } = useLoader(
     () => api.timetable(ymd(monday), ymd(addDays(monday, 6))),
@@ -49,14 +61,16 @@ export default function Planning() {
         </View>
       ) : null}
 
-      <View style={{ marginTop: 14, gap: 8 }}>
+      <SwipeArea onPrev={() => shiftDay(-1)} onNext={() => shiftDay(1)}>
+      <Slide id={ymd(day)} dir={dir} style={{ marginTop: 14, gap: 8, minHeight: 300 }}>
         {loading ? <SkeletonList count={4} /> : error ? <ErrorBox message={error} onRetry={reload} /> : lessons.length === 0 ? (
           <Empty icon="calendar" title="Aucun cours" text="Pas de cours prévu ce jour-là." />
         ) : (
-          lessons.map((l, li) => {
+          lessons.map((l) => {
+            const live = !l.cancelled && parseYmd(l.start) <= now && parseYmd(l.end) > now;
             const holiday = !l.subject || /cong/i.test(l.label);
             return (
-              <FadeIn key={l.id} delay={li * 50} style={{ flexDirection: 'row', gap: 12 }}>
+              <View key={l.id} style={{ flexDirection: 'row', gap: 12 }}>
                 <View style={{ width: 44, paddingTop: 14, alignItems: 'flex-end' }}>
                   <Txt variant="callout" weight="600" num>{hm(parseYmd(l.start))}</Txt>
                   <Txt variant="caption" muted num>{hm(parseYmd(l.end))}</Txt>
@@ -69,6 +83,12 @@ export default function Planning() {
                         {holiday ? l.label || 'Congés' : l.subject}
                       </Txt>
                       {l.cancelled ? <Badge label="Annulé" color={colors.bad} /> : null}
+                      {live ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Pulse color={colors.good} />
+                          <Txt variant="caption" color={colors.good}>En cours</Txt>
+                        </View>
+                      ) : null}
                     </View>
                     {!holiday ? (
                       <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>
@@ -78,11 +98,12 @@ export default function Planning() {
                     ) : null}
                   </View>
                 </Card>
-              </FadeIn>
+              </View>
             );
           })
         )}
-      </View>
+      </Slide>
+      </SwipeArea>
     </Screen>
   );
 }

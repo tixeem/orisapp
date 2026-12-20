@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import type { Homework } from '../../api/types';
-import { animateLayout, Check, FadeIn } from '../../components/motion';
+import { animateLayout, Check, Slide, SwipeArea } from '../../components/motion';
 import { Badge, Card, Divider, Empty, ErrorBox, Screen, Segmented, SectionTitle, SkeletonList, Txt } from '../../components/ui';
 import { WeekBar } from '../../components/WeekBar';
 import { useLoader } from '../../hooks/useLoader';
@@ -24,6 +24,11 @@ export default function Devoirs() {
   const [open, setOpen] = useState<number | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
 
+  const [dir, setDir] = useState(1);
+  const changeWeek = (m: Date) => {
+    setDir(m.getTime() >= monday.getTime() ? 1 : -1);
+    setMonday(m);
+  };
   const from = ymd(monday);
   const to = ymd(addDays(monday, 6));
   const inWeek = (data ?? []).filter((h) => h.dueDate >= from && h.dueDate <= to);
@@ -53,7 +58,7 @@ export default function Devoirs() {
       refreshing={refreshing}
       onRefresh={refresh}
     >
-      <WeekBar monday={monday} onWeek={setMonday} dots={(d) => (data ?? []).filter((h) => h.dueDate === ymd(d) && !h.done).length} />
+      <WeekBar monday={monday} onWeek={changeWeek} dots={(d) => (data ?? []).filter((h) => h.dueDate === ymd(d) && !h.done).length} />
       <View style={{ marginTop: 14 }}>
         <Segmented<Filter>
           options={[
@@ -67,6 +72,8 @@ export default function Devoirs() {
       </View>
       {toggleError ? <Txt variant="callout" color={colors.bad} style={{ marginTop: 10 }}>{toggleError}</Txt> : null}
 
+      <SwipeArea onPrev={() => changeWeek(addDays(monday, -7))} onNext={() => changeWeek(addDays(monday, 7))}>
+      <Slide id={from} dir={dir} style={{ minHeight: 300 }}>
       {loading ? <View style={{ marginTop: 20 }}><SkeletonList count={3} height={80} /></View>
         : error ? <View style={{ marginTop: 20 }}><ErrorBox message={error} onRetry={reload} /></View>
         : byDay.size === 0 ? (
@@ -78,8 +85,8 @@ export default function Devoirs() {
             />
           </View>
         ) : (
-          [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, items], di) => (
-            <FadeIn key={`${from}-${filter}-${date}`} delay={di * 60}>
+          [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, items]) => (
+            <View key={date}>
               <SectionTitle right={<Txt variant="caption" muted>{shortDate(parseYmd(date))}</Txt>}>
                 {`Pour ${relativeDay(parseYmd(date)).toLowerCase().replace(/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche).*/, '$1')}`}
               </SectionTitle>
@@ -112,9 +119,11 @@ export default function Devoirs() {
                   </View>
                 ))}
               </Card>
-            </FadeIn>
+            </View>
           ))
         )}
+      </Slide>
+      </SwipeArea>
     </Screen>
   );
 }

@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { LineChart } from '../../components/charts';
 import { Icon } from '../../components/Icon';
-import { FadeIn, useAnimatedNumber } from '../../components/motion';
+import { Slide, useAnimatedNumber } from '../../components/motion';
 import { Card, Chips, Divider, Empty, ErrorBox, Skeleton, SkeletonList, Screen, SectionTitle, Txt } from '../../components/ui';
 import { useLoader } from '../../hooks/useLoader';
 import { getGrades } from '../../store/cache';
@@ -18,6 +18,7 @@ export default function Notes() {
   const { data, error, loading, refreshing, refresh, reload } = useLoader(() => getGrades(api), [api]);
   const [period, setPeriod] = useState<string | undefined>();
   const [chartWidth, setChartWidth] = useState(0);
+  const [dir, setDir] = useState(1);
 
   useEffect(() => {
     if (data && !period) setPeriod(currentPeriod(data));
@@ -39,7 +40,11 @@ export default function Notes() {
         </View>
       ) : error ? <ErrorBox message={error} onRetry={reload} /> : data ? (
         <>
-          <Chips options={data.periods.map((p) => ({ value: p.code, label: p.name }))} value={period ?? ''} onChange={setPeriod} />
+          <Chips options={data.periods.map((p) => ({ value: p.code, label: p.name }))} value={period ?? ''} onChange={(p) => {
+            const order = data.periods.map((x) => x.code);
+            setDir(order.indexOf(p) >= order.indexOf(period ?? '') ? 1 : -1);
+            setPeriod(p);
+          }} />
 
           <Card style={{ marginTop: 16, padding: 20 }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
@@ -94,7 +99,7 @@ export default function Notes() {
             Matières
           </SectionTitle>
           {res && res.subjects.length ? (
-            <FadeIn delay={120}>
+            <Slide id={period ?? ''} dir={dir}>
             <Card padded={false}>
               {res.subjects.map((s, i) => (
                 <View key={s.code}>
@@ -126,14 +131,14 @@ export default function Notes() {
                           })}
                         </View>
                       </View>
-                      <Txt variant="title" num color={gradeColor(s.average)}>{formatAvg(s.average)}</Txt>
+                      <AnimatedAvg value={s.average} />
                       <Icon name="chevronRight" color={colors.faint} size={16} />
                     </View>
                   </Card>
                 </View>
               ))}
             </Card>
-            </FadeIn>
+            </Slide>
           ) : <Empty icon="chart" title="Aucune note" text="Pas encore de note sur cette période." />}
           <Txt variant="caption" muted style={{ marginTop: 14, textAlign: 'center', fontWeight: '400' }}>
             Moyennes calculées à partir de tes notes, elles peuvent légèrement différer du bulletin.
@@ -142,4 +147,10 @@ export default function Notes() {
       ) : null}
     </Screen>
   );
+}
+
+/** Moyenne d'une matière qui défile jusqu'à sa valeur. */
+function AnimatedAvg({ value }: { value: number | null }) {
+  const v = useAnimatedNumber(value, 700);
+  return <Txt variant="title" num color={gradeColor(value)}>{formatAvg(v ?? value)}</Txt>;
 }

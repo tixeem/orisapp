@@ -1,8 +1,7 @@
 import { router } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, TextInputInstance, View,
-} from 'react-native';
+  KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, TextInputInstance, View, Animated } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LoginNeeds2FA } from '../api/ecoledirecte';
 import { Icon } from '../components/Icon';
@@ -11,6 +10,7 @@ import { Button, Card, Txt } from '../components/ui';
 import { useSession } from '../store/session';
 import { alpha, colors, radius } from '../theme';
 import { Input } from '../components/KeyboardDone';
+import { Pop, useShake } from '../components/motion';
 
 export default function Login() {
   const insets = useSafeAreaInsets();
@@ -20,6 +20,7 @@ export default function Login() {
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const shake = useShake();
   const [challenge, setChallenge] = useState<LoginNeeds2FA | null>(null);
   const [choice, setChoice] = useState<string | null>(null);
   const pwRef = useRef<TextInputInstance>(null);
@@ -27,7 +28,10 @@ export default function Login() {
   const done = () => router.replace('/');
 
   async function submit() {
-    if (!id.trim() || !pw) return setError('Renseigne ton identifiant et ton mot de passe.');
+    if (!id.trim() || !pw) {
+      shake.shake();
+      return setError('Renseigne ton identifiant et ton mot de passe.');
+    }
     setBusy(true);
     setError(null);
     try {
@@ -36,6 +40,7 @@ export default function Login() {
       else done();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Connexion impossible.');
+      shake.shake();
     } finally {
       setBusy(false);
     }
@@ -65,7 +70,7 @@ export default function Login() {
         keyboardDismissMode="interactive"
       >
         <View style={{ alignItems: 'center', marginBottom: 36 }}>
-          <Logo size={72} />
+          <Pop><Logo size={72} /></Pop>
           <Txt variant="largeTitle" style={{ marginTop: 20 }}>{challenge ? 'Vérification' : 'Bienvenue sur Oris'}</Txt>
           <Txt variant="body" muted style={{ textAlign: 'center', marginTop: 6, maxWidth: 300 }}>
             {challenge
@@ -101,7 +106,7 @@ export default function Login() {
             <Button label="Annuler" variant="secondary" onPress={() => { setChallenge(null); setChoice(null); }} />
           </View>
         ) : (
-          <View style={{ gap: 12 }}>
+          <Animated.View style={[{ gap: 12 }, shake.style]}>
             <Field icon="user">
               <Input
                 placeholder="Identifiant"
@@ -137,7 +142,7 @@ export default function Login() {
             </Field>
             {error ? <ErrorLine text={error} /> : null}
             <Button label="Se connecter" onPress={submit} loading={busy} style={{ marginTop: 6 }} />
-          </View>
+          </Animated.View>
         )}
 
         <View style={{ flex: 1 }} />

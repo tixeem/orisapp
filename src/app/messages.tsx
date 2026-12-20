@@ -8,6 +8,7 @@ import { useSession } from '../store/session';
 import { colors, radius } from '../theme';
 import { MONTHS_SHORT, parseYmd, sameDay } from '../utils/date';
 import { Input } from '../components/KeyboardDone';
+import { animateLayout } from '../components/motion';
 
 type Filter = 'tous' | 'nonlus';
 
@@ -54,7 +55,7 @@ export default function Messages() {
         <Icon name="search" size={18} color={colors.muted} />
         <Input
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(t) => { animateLayout(160); setQuery(t); }}
           placeholder="Rechercher"
           returnKeyType="done"
           placeholderTextColor={colors.faint}

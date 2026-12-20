@@ -5,7 +5,7 @@
 import * as Haptics from 'expo-haptics';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, Animated, Easing, LayoutAnimation, Platform, Pressable, PressableProps, StyleProp, StyleSheet, UIManager, View, ViewStyle,
+  AccessibilityInfo, Animated, Easing, LayoutAnimation, PanResponder, Platform, Pressable, PressableProps, StyleProp, StyleSheet, UIManager, View, ViewStyle,
 } from 'react-native';
 import { Icon } from './Icon';
 
@@ -157,4 +157,109 @@ export function useProgress(deps: unknown[], duration = 900, delay = 100) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return v;
+}
+
+/**
+ * Contenu qui glisse depuis la gauche ou la droite quand `id` change
+ * (changement de jour, de semaine, de période). `dir` : 1 = vers l'avant, -1 = vers l'arrière.
+ */
+export function Slide({ id, dir, children, style }: {
+  id: string; dir: number; children: React.ReactNode; style?: StyleProp<ViewStyle>;
+}) {
+  const v = useRef(new Animated.Value(1)).current;
+  const prev = useRef(id);
+  const from = useRef(0);
+  if (prev.current !== id) {
+    prev.current = id;
+    from.current = dir >= 0 ? 1 : -1;
+    if (!reduceMotion) v.setValue(0);
+  }
+  useEffect(() => {
+    if (reduceMotion) return;
+    Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [id, v]);
+  return (
+    <Animated.View
+      style={[style, {
+        opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }),
+        transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [from.current * 36, 0] }) }],
+      }]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Secousse horizontale (mauvais mot de passe…). */
+export function useShake() {
+  const v = useRef(new Animated.Value(0)).current;
+  const shake = () => {
+    if (Platform.OS === 'ios') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+    if (reduceMotion) return;
+    v.setValue(0);
+    Animated.sequence(
+      [10, -9, 7, -5, 3, 0].map((x) => Animated.timing(v, { toValue: x, duration: 55, useNativeDriver: true })),
+    ).start();
+  };
+  return { style: { transform: [{ translateX: v }] }, shake };
+}
+
+/**
+ * Zone qui détecte un glissement horizontal (page suivante / précédente)
+ * sans gêner le défilement vertical.
+ */
+export function SwipeArea({ onPrev, onNext, children, style }: {
+  onPrev: () => void; onNext: () => void; children: React.ReactNode; style?: StyleProp<ViewStyle>;
+}) {
+  const cb = useRef({ onPrev, onNext });
+  useEffect(() => {
+    cb.current = { onPrev, onNext };
+  });
+  const responder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
+      onPanResponderRelease: (_, g) => {
+        if (g.dx < -50 || g.vx < -0.5) cb.current.onNext();
+        else if (g.dx > 50 || g.vx > 0.5) cb.current.onPrev();
+      },
+    }),
+  ).current;
+  return <View style={style} {...responder.panHandlers}>{children}</View>;
+}
+
+/** Point qui « respire » (cours en cours, élément en direct). */
+export function Pulse({ color, size = 8 }: { color: string; size?: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduceMotion) return;
+    const loop = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [v]);
+  return (
+    <View style={{ width: size, height: size }}>
+      <Animated.View
+        style={{
+          position: 'absolute', inset: 0, borderRadius: size / 2, backgroundColor: color,
+          opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] }),
+          transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 2.6] }) }],
+        }}
+      />
+      <View style={{ position: 'absolute', inset: 0, borderRadius: size / 2, backgroundColor: color }} />
+    </View>
+  );
+}
+
+/** Petite entrée en douceur (logo de l'écran de connexion). */
+export function Pop({ children }: { children: React.ReactNode }) {
+  const v = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduceMotion) return;
+    Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 9, bounciness: 8 }).start();
+  }, [v]);
+  return (
+    <Animated.View style={{ opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }}>
+      {children}
+    </Animated.View>
+  );
 }

@@ -12,6 +12,7 @@ import { computeAverages, noteNeeded } from '../../utils/averages';
 import { parseYmd, shortDate } from '../../utils/date';
 import { formatAvg, parseFrNumber } from '../../utils/text';
 import { Input } from '../../components/KeyboardDone';
+import { animateLayout } from '../../components/motion';
 
 export default function Matiere() {
   const { code, period } = useLocalSearchParams<{ code: string; period: string }>();
@@ -35,6 +36,7 @@ export default function Matiere() {
 
   function addSim() {
     if (!valid) return;
+    animateLayout();
     setSims([
       ...sims,
       {
@@ -86,7 +88,7 @@ export default function Matiere() {
               <View style={{ gap: 8, backgroundColor: alpha(accent, 0.08), borderRadius: radius.md, padding: 14 }}>
                 <Compare label={subject.name} from={before?.average} to={subject.average} />
                 <Compare label="Moyenne générale" from={base?.general} to={withSims?.general} />
-                <Pressable onPress={() => setSims([])} hitSlop={8}>
+                <Pressable onPress={() => { animateLayout(); setSims([]); }} hitSlop={8}>
                   <Txt variant="callout" color={accent} weight="600" style={{ marginTop: 4 }}>Effacer les simulations</Txt>
                 </Pressable>
               </View>
@@ -118,7 +120,7 @@ export default function Matiere() {
                       {g.raw}<Txt variant="caption" muted>/{g.outOf}</Txt>
                     </Txt>
                     {g.simulated ? (
-                      <Pressable onPress={() => setSims(sims.filter((x) => x.id !== g.id))} hitSlop={10}>
+                      <Pressable onPress={() => { animateLayout(); setSims(sims.filter((x) => x.id !== g.id)); }} hitSlop={10}>
                         <Icon name="close" size={16} color={colors.muted} />
                       </Pressable>
                     ) : null}

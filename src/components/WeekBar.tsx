@@ -1,5 +1,7 @@
-import React from 'react';
-import { Pressable, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, View } from 'react-native';
+
+const GAP = 6;
 import { useSession } from '../store/session';
 import { alpha, colors } from '../theme';
 import { addDays, DAYS_SHORT, MONTHS, sameDay, startOfWeek } from '../utils/date';
@@ -15,6 +17,13 @@ export function WeekBar({ monday, onWeek, selected, onSelect, dots }: {
 }) {
   const { accent } = useSession();
   const days = [0, 1, 2, 3, 4].map((i) => addDays(monday, i));
+  const selIndex = selected ? days.findIndex((d) => sameDay(d, selected)) : -1;
+  const [w, setW] = useState(0);
+  const cellW = (w - GAP * 4) / 5;
+  const x = useRef(new Animated.Value(Math.max(0, selIndex))).current;
+  useEffect(() => {
+    if (selIndex >= 0) Animated.spring(x, { toValue: selIndex, useNativeDriver: true, speed: 20, bounciness: 5 }).start();
+  }, [selIndex, x]);
   const today = new Date();
   const isThisWeek = sameDay(startOfWeek(today), monday);
   const friday = days[4];
@@ -35,9 +44,17 @@ export function WeekBar({ monday, onWeek, selected, onSelect, dots }: {
         <IconButton icon="chevronLeft" onPress={() => onWeek(addDays(monday, -7))} />
         <IconButton icon="chevronRight" onPress={() => onWeek(addDays(monday, 7))} />
       </View>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
-        {days.map((d) => {
-          const active = selected ? sameDay(d, selected) : false;
+      <View style={{ flexDirection: 'row', gap: GAP }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {cellW > 0 && selIndex >= 0 ? (
+          <Animated.View
+            style={{
+              position: 'absolute', top: 0, bottom: 0, left: 0, width: cellW, borderRadius: 12, backgroundColor: accent,
+              transform: [{ translateX: Animated.multiply(x, cellW + GAP) }],
+            }}
+          />
+        ) : null}
+        {days.map((d, i) => {
+          const active = i === selIndex;
           const isToday = sameDay(d, today);
           const n = dots?.(d) ?? 0;
           return (
@@ -45,17 +62,16 @@ export function WeekBar({ monday, onWeek, selected, onSelect, dots }: {
               key={d.toISOString()}
               onPress={() => onSelect?.(d)}
               disabled={!onSelect}
-              style={{
-                flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 14, gap: 3,
-                backgroundColor: active ? accent : colors.surface,
-                borderWidth: 1, borderColor: active ? accent : isToday ? alpha(accent, 0.5) : colors.border,
-              }}
+              style={({ pressed }) => ({
+                flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 12, gap: 3,
+                backgroundColor: active ? 'transparent' : pressed ? colors.surface2 : colors.surface,
+              })}
             >
-              <Txt variant="caption" color={active ? alpha('#FFFFFF', 0.8) : colors.muted}>{DAYS_SHORT[d.getDay()]}</Txt>
+              <Txt variant="caption" color={active ? alpha('#FFFFFF', 0.85) : colors.muted}>{DAYS_SHORT[d.getDay()]}</Txt>
               <Txt variant="title" num color={active ? '#fff' : isToday ? accent : colors.text}>{d.getDate()}</Txt>
               <View style={{ height: 4, flexDirection: 'row', gap: 3 }}>
-                {Array.from({ length: Math.min(n, 3) }).map((_, i) => (
-                  <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: active ? '#fff' : accent }} />
+                {Array.from({ length: Math.min(n, 3) }).map((_, k) => (
+                  <View key={k} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: active ? '#fff' : accent }} />
                 ))}
               </View>
             </Pressable>

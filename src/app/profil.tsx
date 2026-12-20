@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Alert, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Button, Card, Divider, IconButton, ListRow, Monogram, SectionTitle, Txt } from '../components/ui';
@@ -120,11 +120,7 @@ export default function ProfilScreen() {
           const active = p.accent === k;
           return (
             <Pressable key={k} onPress={() => set('accent', k)} style={{ alignItems: 'center', gap: 6 }}>
-              <View style={[s.colorRing, active && { borderColor: ACCENTS[k] }]}>
-                <View style={[s.color, { backgroundColor: ACCENTS[k] }]}>
-                  {active ? <Icon name="check" color="#fff" size={16} strokeWidth={3} /> : null}
-                </View>
-              </View>
+              <Swatch color={ACCENTS[k]} active={active} />
               <Txt variant="caption" color={active ? colors.text : colors.muted}>{ACCENT_LABELS[k]}</Txt>
             </Pressable>
           );
@@ -184,3 +180,19 @@ const s = StyleSheet.create({
   color: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });
 
+/** Pastille de couleur : grossit avec un rebond quand on la choisit. */
+function Swatch({ color, active }: { color: string; active: boolean }) {
+  const v = useRef(new Animated.Value(active ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(v, { toValue: active ? 1 : 0, useNativeDriver: true, speed: 20, bounciness: 12 }).start();
+  }, [active, v]);
+  return (
+    <View style={[s.colorRing, active && { borderColor: color }]}>
+      <Animated.View style={[s.color, { backgroundColor: color, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] }]}>
+        <Animated.View style={{ opacity: v, transform: [{ scale: v }] }}>
+          <Icon name="check" color="#fff" size={16} strokeWidth={3} />
+        </Animated.View>
+      </Animated.View>
+    </View>
+  );
+}

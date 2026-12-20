@@ -203,6 +203,7 @@ function Stat({ icon, label, value, hint, onPress }: {
   icon: IconName; label: string; value: number | null; hint: string; onPress: () => void;
 }) {
   const { accent } = useSession();
+  const shown = useAnimatedNumber(value, 700);
   return (
     <Card onPress={onPress} style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
@@ -211,7 +212,7 @@ function Stat({ icon, label, value, hint, onPress }: {
       </View>
       {value == null ? <Skeleton width={40} height={28} style={{ marginTop: 12 }} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10 }}>
-          <Txt variant="largeTitle" num>{value}</Txt>
+          <Txt variant="largeTitle" num>{Math.round(shown ?? value)}</Txt>
           <Txt variant="callout" muted>{hint}</Txt>
         </View>
       )}
