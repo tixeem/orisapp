@@ -7,12 +7,18 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "app.oris.school"
+      "supportsTablet": false,
+      "bundleIdentifier": "app.oris.school",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0B1020",
+        "backgroundColor": "#080B16",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -34,6 +40,11 @@
       ]
     ],
     "scheme": "oris",
-    "backgroundColor": "#0B1020"
+    "backgroundColor": "#080B16",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#080B16"
+    }
   }
 }

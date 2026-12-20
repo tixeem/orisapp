@@ -3,12 +3,12 @@ import React, { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import type { Homework } from '../../api/types';
 import { Icon } from '../../components/Icon';
-import { Card, Empty, ErrorBox, Loading, Screen, Segmented, SectionTitle, Txt } from '../../components/ui';
+import { Badge, Card, Divider, Empty, ErrorBox, Screen, Segmented, SectionTitle, SkeletonList, Txt } from '../../components/ui';
 import { WeekBar } from '../../components/WeekBar';
 import { useLoader } from '../../hooks/useLoader';
 import { useSession } from '../../store/session';
-import { alpha, colors } from '../../theme';
-import { addDays, parseYmd, relativeDay, startOfWeek, ymd } from '../../utils/date';
+import { colors } from '../../theme';
+import { addDays, parseYmd, relativeDay, shortDate, startOfWeek, ymd } from '../../utils/date';
 
 type Filter = 'tout' | 'afaire' | 'controles';
 
@@ -26,12 +26,12 @@ export default function Devoirs() {
 
   const from = ymd(monday);
   const to = ymd(addDays(monday, 6));
-  const week = (data ?? [])
-    .filter((h) => h.dueDate >= from && h.dueDate <= to)
-    .filter((h) => (filter === 'afaire' ? !h.done : filter === 'controles' ? h.isTest : true));
+  const inWeek = (data ?? []).filter((h) => h.dueDate >= from && h.dueDate <= to);
+  const week = inWeek.filter((h) => (filter === 'afaire' ? !h.done : filter === 'controles' ? h.isTest : true));
   const byDay = new Map<string, Homework[]>();
   for (const h of week) byDay.set(h.dueDate, [...(byDay.get(h.dueDate) ?? []), h]);
-  const left = week.filter((h) => !h.done).length;
+  const left = inWeek.filter((h) => !h.done).length;
+  const tests = inWeek.filter((h) => h.isTest).length;
 
   async function toggle(h: Homework) {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -42,76 +42,86 @@ export default function Devoirs() {
       await api.setHomeworkDone(h.id, next);
     } catch {
       setData((d) => d?.map((x) => (x.id === h.id ? { ...x, done: !next } : x)) ?? d);
-      setToggleError("Impossible d'enregistrer sur École Directe.");
+      setToggleError("Impossible d'enregistrer la modification sur École Directe.");
     }
   }
 
   return (
-    <Screen title="Devoirs" subtitle={data ? `${left} à faire cette semaine` : undefined} refreshing={refreshing} onRefresh={refresh}>
-      <WeekBar
-        monday={monday}
-        onWeek={setMonday}
-        dots={(d) => (data ?? []).filter((h) => h.dueDate === ymd(d) && !h.done).length}
-      />
-      <View style={{ marginTop: 12 }}>
+    <Screen
+      title="Devoirs"
+      subtitle={data ? (left ? `${left} à faire cette semaine` : 'Tout est à jour cette semaine') : undefined}
+      refreshing={refreshing}
+      onRefresh={refresh}
+    >
+      <WeekBar monday={monday} onWeek={setMonday} dots={(d) => (data ?? []).filter((h) => h.dueDate === ymd(d) && !h.done).length} />
+      <View style={{ marginTop: 14 }}>
         <Segmented<Filter>
-          options={[{ value: 'tout', label: 'Tout' }, { value: 'afaire', label: 'À faire' }, { value: 'controles', label: 'Contrôles' }]}
+          options={[
+            { value: 'tout', label: 'Tout' },
+            { value: 'afaire', label: 'À faire', count: left },
+            { value: 'controles', label: 'Contrôles', count: tests },
+          ]}
           value={filter}
           onChange={setFilter}
         />
       </View>
-      {toggleError ? <Txt style={{ color: colors.bad, marginTop: 8 }}>{toggleError}</Txt> : null}
+      {toggleError ? <Txt variant="callout" color={colors.bad} style={{ marginTop: 10 }}>{toggleError}</Txt> : null}
 
-      {loading ? <Loading /> : error ? <View style={{ marginTop: 16 }}><ErrorBox message={error} onRetry={reload} /></View> : (
-        byDay.size === 0 ? (
-          <View style={{ marginTop: 16 }}>
-            <Empty icon="check" title="Semaine libre" text="Aucun devoir pour cette sélection." />
+      {loading ? <View style={{ marginTop: 20 }}><SkeletonList count={3} height={80} /></View>
+        : error ? <View style={{ marginTop: 20 }}><ErrorBox message={error} onRetry={reload} /></View>
+        : byDay.size === 0 ? (
+          <View style={{ marginTop: 20 }}>
+            <Empty
+              icon="check"
+              title={filter === 'controles' ? 'Aucun contrôle' : 'Rien à faire'}
+              text={filter === 'controles' ? 'Aucun contrôle prévu cette semaine.' : 'Aucun devoir prévu pour cette semaine.'}
+            />
           </View>
         ) : (
           [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, items]) => (
             <View key={date}>
-              <SectionTitle>{relativeDay(parseYmd(date))}</SectionTitle>
-              <View style={{ gap: 8 }}>
-                {items.map((h) => (
-                  <Card key={h.id} onPress={() => setOpen(open === h.id ? null : h.id)} style={h.done ? { opacity: 0.55 } : undefined}>
-                    <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+              <SectionTitle right={<Txt variant="caption" muted>{shortDate(parseYmd(date))}</Txt>}>
+                {`Pour ${relativeDay(parseYmd(date)).toLowerCase().replace(/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche).*/, '$1')}`}
+              </SectionTitle>
+              <Card padded={false}>
+                {items.map((h, i) => (
+                  <View key={h.id}>
+                    {i > 0 ? <Divider inset={54} /> : null}
+                    <Pressable
+                      onPress={() => setOpen(open === h.id ? null : h.id)}
+                      style={({ pressed }) => [{ flexDirection: 'row', gap: 14, padding: 16 }, pressed && { backgroundColor: colors.surface2 }]}
+                    >
                       <Pressable
                         onPress={() => toggle(h)}
                         hitSlop={12}
                         style={{
-                          width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
+                          width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1,
                           borderColor: h.done ? colors.good : colors.faint, backgroundColor: h.done ? colors.good : 'transparent',
                         }}
                       >
-                        {h.done ? <Icon name="check" size={15} color="#fff" strokeWidth={3} /> : null}
+                        {h.done ? <Icon name="check" size={13} color="#fff" strokeWidth={3} /> : null}
                       </Pressable>
-                      <View style={{ flex: 1, gap: 3 }}>
+                      <View style={{ flex: 1, gap: 4, opacity: h.done ? 0.5 : 1 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          <Txt weight="700" style={{ flexShrink: 1, textDecorationLine: h.done ? 'line-through' : 'none' }}>{h.subject}</Txt>
-                          {h.isTest ? (
-                            <View style={{ backgroundColor: alpha(colors.warn, 0.2), borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}>
-                              <Txt size={11} weight="700" style={{ color: colors.warn }}>CONTRÔLE</Txt>
-                            </View>
-                          ) : null}
+                          <Txt variant="headline" style={{ flexShrink: 1, textDecorationLine: h.done ? 'line-through' : 'none' }}>{h.subject}</Txt>
+                          {h.isTest ? <Badge label="CONTRÔLE" color={colors.warn} /> : null}
                         </View>
-                        <Txt muted size={14} numberOfLines={open === h.id ? undefined : 2}>{h.content || 'Pas de détail.'}</Txt>
-                        {open === h.id ? (
-                          <Txt muted size={12} style={{ marginTop: 4 }}>
-                            {[h.teacher, h.givenOn && `donné le ${parseYmd(h.givenOn).toLocaleDateString('fr-FR')}`].filter(Boolean).join(' · ')}
+                        <Txt variant="callout" muted numberOfLines={open === h.id ? undefined : 2} style={{ lineHeight: 20 }}>
+                          {h.content || 'Aucun détail.'}
+                        </Txt>
+                        {open === h.id && (h.teacher || h.givenOn) ? (
+                          <Txt variant="caption" color={colors.faint} style={{ marginTop: 2, fontWeight: '400' }}>
+                            {[h.teacher, h.givenOn && `Donné le ${shortDate(parseYmd(h.givenOn))}`].filter(Boolean).join(' · ')}
                           </Txt>
                         ) : null}
                       </View>
-                    </View>
-                  </Card>
+                    </Pressable>
+                  </View>
                 ))}
-              </View>
+              </Card>
             </View>
           ))
-        )
-      )}
-      <Txt muted size={12} style={{ marginTop: 16, textAlign: 'center' }}>
-        Coche un devoir pour le marquer comme fait (synchronisé avec École Directe).
-      </Txt>
+        )}
     </Screen>
   );
 }

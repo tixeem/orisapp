@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { LineChart } from '../../components/charts';
 import { Icon } from '../../components/Icon';
-import { Card, Empty, ErrorBox, Loading, Screen, Segmented, Txt } from '../../components/ui';
+import { Card, Chips, Divider, Empty, ErrorBox, Skeleton, SkeletonList, Screen, SectionTitle, Txt } from '../../components/ui';
 import { useLoader } from '../../hooks/useLoader';
 import { getGrades } from '../../store/cache';
 import { useSession } from '../../store/session';
@@ -26,85 +26,113 @@ export default function Notes() {
   const history = useMemo(() => (data && period ? averageHistory(data, period) : []), [data, period]);
   const objectif = profile?.objectif ?? 14;
   const trend = history.length >= 2 ? history[history.length - 1].value - history[Math.max(0, history.length - 4)].value : null;
+  const diff = res?.general != null && res.classGeneral != null ? res.general - res.classGeneral : null;
 
   return (
     <Screen title="Notes" refreshing={refreshing} onRefresh={() => { getGrades(api, true).then(() => refresh()); }}>
-      {loading ? <Loading /> : error ? <ErrorBox message={error} onRetry={reload} /> : data ? (
+      {loading ? (
+        <View style={{ gap: 12 }}>
+          <Card style={{ gap: 12 }}><Skeleton width={140} height={12} /><Skeleton width={150} height={44} /><Skeleton height={140} /></Card>
+          <SkeletonList count={4} />
+        </View>
+      ) : error ? <ErrorBox message={error} onRetry={reload} /> : data ? (
         <>
-          <Segmented
-            options={data.periods.map((p) => ({ value: p.code, label: p.name }))}
-            value={period ?? ''}
-            onChange={setPeriod}
-          />
+          <Chips options={data.periods.map((p) => ({ value: p.code, label: p.name }))} value={period ?? ''} onChange={setPeriod} />
 
-          <Card style={{ marginTop: 12, backgroundColor: alpha(accent, 0.14), borderColor: alpha(accent, 0.35) }}>
+          <Card style={{ marginTop: 16, padding: 20 }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
               <View style={{ flex: 1 }}>
-                <Txt muted size={12} weight="700" style={{ letterSpacing: 1.2 }}>MOYENNE DE LA PÉRIODE</Txt>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4 }}>
-                  <Txt size={42} weight="800" style={{ letterSpacing: -1 }}>{formatAvg(res?.general)}</Txt>
-                  <Txt muted style={{ marginBottom: 8 }}>/20</Txt>
+                <Txt variant="overline" muted>Moyenne de la période</Txt>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 }}>
+                  <Txt variant="display" num>{formatAvg(res?.general)}</Txt>
+                  <Txt variant="headline" muted>/20</Txt>
                 </View>
               </View>
-              {res?.classGeneral != null && res.general != null ? (
-                <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                  <View style={{ backgroundColor: alpha(res.general >= res.classGeneral ? colors.good : colors.bad, 0.2), paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99 }}>
-                    <Txt size={13} weight="700" style={{ color: res.general >= res.classGeneral ? colors.good : colors.bad }}>
-                      {res.general - res.classGeneral >= 0 ? '+' : ''}{formatAvg(res.general - res.classGeneral, 1)} vs classe
+              {diff != null ? (
+                <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                  <View style={{ backgroundColor: alpha(diff >= 0 ? colors.good : colors.bad, 0.14), paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
+                    <Txt variant="callout" weight="600" num color={diff >= 0 ? colors.good : colors.bad}>
+                      {diff >= 0 ? '+' : '−'}{formatAvg(Math.abs(diff))} vs classe
                     </Txt>
                   </View>
-                  <Txt muted size={13}>Classe {formatAvg(res.classGeneral)}</Txt>
+                  <Txt variant="caption" muted num>Classe {formatAvg(res!.classGeneral)}</Txt>
                 </View>
               ) : null}
             </View>
-            {trend != null ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                <Icon name="trend" size={16} color={trend >= 0 ? colors.good : colors.bad} />
-                <Txt size={14}>{trend >= 0 ? 'En hausse' : 'En baisse'} de {formatAvg(Math.abs(trend), 1)} pt récemment</Txt>
+            {trend != null && Math.abs(trend) >= 0.05 ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                <View style={trend < 0 ? { transform: [{ scaleY: -1 }] } : undefined}>
+                  <Icon name="trend" size={15} color={trend >= 0 ? colors.good : colors.bad} />
+                </View>
+                <Txt variant="callout" muted>
+                  {trend >= 0 ? 'En hausse' : 'En baisse'} de {formatAvg(Math.abs(trend), 1)} pt sur les dernières notes
+                </Txt>
               </View>
             ) : null}
-            <View onLayout={(e) => setChartWidth(e.nativeEvent.layout.width)} style={{ marginTop: 14 }}>
-              <LineChart points={history.map((h) => h.value)} target={objectif} color={accent} width={chartWidth} />
+            <View onLayout={(e) => setChartWidth(e.nativeEvent.layout.width)} style={{ marginTop: 18 }}>
               {history.length >= 2 ? (
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 26 }}>
-                  <Txt muted size={11}>{shortDate(parseYmd(history[0].date))}</Txt>
-                  <Txt size={11} style={{ color: colors.good }}>Objectif {formatAvg(objectif, 1)}</Txt>
-                  <Txt muted size={11}>{shortDate(parseYmd(history[history.length - 1].date))}</Txt>
-                </View>
+                <>
+                  <LineChart points={history.map((h) => h.value)} target={objectif} color={accent} width={chartWidth} />
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 26, marginTop: 4 }}>
+                    <Txt variant="caption" muted>{shortDate(parseYmd(history[0].date))}</Txt>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={{ width: 12, height: 0, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: colors.good }} />
+                      <Txt variant="caption" muted>Objectif {formatAvg(objectif, 1)}</Txt>
+                    </View>
+                    <Txt variant="caption" muted>{shortDate(parseYmd(history[history.length - 1].date))}</Txt>
+                  </View>
+                </>
               ) : (
-                <Txt muted size={13}>La courbe apparaîtra après quelques notes.</Txt>
+                <Txt variant="callout" muted>L'évolution s'affichera après quelques notes.</Txt>
               )}
             </View>
           </Card>
 
-          <View style={{ gap: 10, marginTop: 16 }}>
-            {res && res.subjects.length ? res.subjects.map((s) => (
-              <Card key={s.code} onPress={() => router.push({ pathname: '/matiere/[code]', params: { code: s.code, period: period! } })}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={{ flex: 1 }}>
-                    <Txt weight="700" numberOfLines={1}>{s.name}</Txt>
-                    <Txt muted size={12} numberOfLines={1}>
-                      {s.grades.length} note{s.grades.length > 1 ? 's' : ''}{s.coef ? ` · coef ${formatAvg(s.coef, 0)}` : ''}
-                      {s.classAverage != null ? ` · classe ${formatAvg(s.classAverage)}` : ''}
-                    </Txt>
-                  </View>
-                  <Txt size={20} weight="800" style={{ color: gradeColor(s.average) }}>{formatAvg(s.average)}</Txt>
-                  <Icon name="chevronRight" color={colors.faint} size={18} />
-                </View>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-                  {s.grades.slice(0, 8).map((g) => (
-                    <View key={g.id} style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: colors.surface2 }}>
-                      <Txt size={13} weight="600" style={{ color: g.value != null ? gradeColor((g.value / g.outOf) * 20) : colors.muted }}>
-                        {g.raw}{g.outOf !== 20 && g.value != null ? `/${g.outOf}` : ''}
-                      </Txt>
+          <SectionTitle right={res?.subjects.length ? <Txt variant="caption" muted>{res.subjects.length} matières</Txt> : undefined}>
+            Matières
+          </SectionTitle>
+          {res && res.subjects.length ? (
+            <Card padded={false}>
+              {res.subjects.map((s, i) => (
+                <View key={s.code}>
+                  {i > 0 ? <Divider inset={16} /> : null}
+                  <Card
+                    padded={false}
+                    style={{ borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent' }}
+                    onPress={() => router.push({ pathname: '/matiere/[code]', params: { code: s.code, period: period! } })}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
+                      <View style={{ flex: 1, gap: 8 }}>
+                        <View>
+                          <Txt variant="headline" numberOfLines={1}>{s.name}</Txt>
+                          <Txt variant="caption" muted numberOfLines={1} style={{ fontWeight: '400' }}>
+                            {s.coef ? `Coef. ${formatAvg(s.coef, s.coef % 1 ? 1 : 0)}` : ''}
+                            {s.classAverage != null ? ` · Classe ${formatAvg(s.classAverage)}` : ''}
+                          </Txt>
+                        </View>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                          {s.grades.slice(0, 7).map((g) => {
+                            const c = g.value != null ? gradeColor((g.value / g.outOf) * 20) : colors.muted;
+                            return (
+                              <View key={g.id} style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: alpha(c, 0.12) }}>
+                                <Txt variant="caption" num color={c} weight="600">
+                                  {g.raw}{g.outOf !== 20 && g.value != null ? `/${g.outOf}` : ''}
+                                </Txt>
+                              </View>
+                            );
+                          })}
+                        </View>
+                      </View>
+                      <Txt variant="title" num color={gradeColor(s.average)}>{formatAvg(s.average)}</Txt>
+                      <Icon name="chevronRight" color={colors.faint} size={16} />
                     </View>
-                  ))}
+                  </Card>
                 </View>
-              </Card>
-            )) : <Empty icon="chart" title="Aucune note" text="Pas encore de note sur cette période." />}
-          </View>
-          <Txt muted size={12} style={{ marginTop: 14, textAlign: 'center' }}>
-            Moyennes calculées par Oris à partir de tes notes : elles peuvent différer légèrement du bulletin.
+              ))}
+            </Card>
+          ) : <Empty icon="chart" title="Aucune note" text="Pas encore de note sur cette période." />}
+          <Txt variant="caption" muted style={{ marginTop: 14, textAlign: 'center', fontWeight: '400' }}>
+            Moyennes calculées à partir de tes notes, elles peuvent légèrement différer du bulletin.
           </Txt>
         </>
       ) : null}

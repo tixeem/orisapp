@@ -2,24 +2,23 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { Ring } from '../../components/charts';
-import { Icon } from '../../components/Icon';
-import { Avatar, Card, Empty, Loading, Screen, SectionTitle, Txt } from '../../components/ui';
+import { Icon, IconName } from '../../components/Icon';
+import { Avatar, Card, Divider, Empty, Skeleton, Screen, SectionTitle, Txt } from '../../components/ui';
 import { useLoader } from '../../hooks/useLoader';
 import { getGrades } from '../../store/cache';
 import { useSession } from '../../store/session';
 import { alpha, colors, gradeColor } from '../../theme';
 import { computeAverages, currentPeriod } from '../../utils/averages';
-import { addDays, hm, parseYmd, relativeDay, shortDate, ymd } from '../../utils/date';
+import { addDays, hm, longDate, parseYmd, relativeDay, shortDate, ymd } from '../../utils/date';
 import { formatAvg } from '../../utils/text';
 
 function greeting() {
   const h = new Date().getHours();
-  if (h < 5 || h >= 18) return 'Bonsoir';
-  return 'Bonjour';
+  return h >= 18 || h < 5 ? 'Bonsoir' : 'Bonjour';
 }
 
 export default function Accueil() {
-  const { api, profile, accent, student, mode } = useSession();
+  const { api, profile, accent, student } = useSession();
   const today = new Date();
   const { data, loading, refreshing, refresh } = useLoader(async () => {
     const [grades, homework, lessons, messages] = await Promise.allSettled([
@@ -34,135 +33,156 @@ export default function Accueil() {
 
   const period = data?.grades ? currentPeriod(data.grades) : undefined;
   const avg = data?.grades && period ? computeAverages(data.grades, period) : null;
+  const periodName = data?.grades?.periods.find((p) => p.code === period)?.name;
   const objectif = profile?.objectif ?? 14;
   const gap = avg?.general != null ? objectif - avg.general : null;
+  const diffClass = avg?.general != null && avg.classGeneral != null ? avg.general - avg.classGeneral : null;
 
   const now = new Date();
-  const nextLessons = (data?.lessons ?? [])
-    .filter((l) => !l.cancelled && parseYmd(l.end) > now && l.subject)
+  const upcoming = (data?.lessons ?? [])
+    .filter((l) => !l.cancelled && l.subject && parseYmd(l.end) > now)
     .sort((a, b) => a.start.localeCompare(b.start));
-  const nextDay = nextLessons[0] ? nextLessons[0].start.slice(0, 10) : null;
-  const dayLessons = nextLessons.filter((l) => l.start.startsWith(nextDay ?? '-')).slice(0, 4);
-  const todo = (data?.homework ?? []).filter((h) => !h.done && h.dueDate >= ymd(today)).slice(0, 3);
+  const nextDay = upcoming[0]?.start.slice(0, 10);
+  const dayLessons = upcoming.filter((l) => l.start.startsWith(nextDay ?? '-')).slice(0, 4);
+  const pending = (data?.homework ?? []).filter((h) => !h.done && h.dueDate >= ymd(today));
+  const tests = pending.filter((h) => h.isTest);
   const unread = (data?.messages ?? []).filter((m) => !m.read).length;
   const lastGrades = [...(data?.grades?.grades ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 18 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 22 }}>
         <View style={{ flex: 1 }}>
-          <Txt muted>{greeting()},</Txt>
-          <Txt size={28} weight="800">{profile?.pseudo ?? student?.prenom} 👋</Txt>
+          <Txt variant="callout" muted>{longDate(today)}</Txt>
+          <Txt variant="largeTitle">{greeting()}, {profile?.pseudo || student?.prenom}</Txt>
         </View>
-        <Pressable onPress={() => router.push('/profil')}>
-          <Avatar size={50} />
+        <Pressable onPress={() => router.push('/profil')} hitSlop={6}>
+          <Avatar size={44} />
         </Pressable>
       </View>
 
-      {mode === 'demo' ? (
-        <Card style={{ marginBottom: 12, paddingVertical: 10, backgroundColor: alpha(accent, 0.12), borderColor: alpha(accent, 0.4) }}>
-          <Txt size={13}>Mode démo : données fictives. Déconnecte-toi depuis ton profil pour utiliser ton compte.</Txt>
-        </Card>
-      ) : null}
-
-      {loading ? <Loading /> : (
-        <>
-          <Card
-            onPress={() => router.push('/notes')}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: alpha(accent, 0.14), borderColor: alpha(accent, 0.35) }}
-          >
+      {/* Moyenne */}
+      <Card onPress={() => router.push('/notes')} style={{ padding: 20 }}>
+        {loading ? (
+          <View style={{ gap: 12 }}>
+            <Skeleton width={120} height={12} />
+            <Skeleton width={160} height={44} />
+            <Skeleton width="70%" height={12} />
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <View style={{ flex: 1 }}>
-              <Txt muted size={12} weight="700" style={{ letterSpacing: 1.2 }}>MOYENNE GÉNÉRALE</Txt>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: 4 }}>
-                <Txt size={46} weight="800" style={{ letterSpacing: -1.5 }}>{formatAvg(avg?.general)}</Txt>
-                <Txt muted size={16} style={{ marginBottom: 9 }}>/20</Txt>
+              <Txt variant="overline" muted numberOfLines={1}>Moyenne générale</Txt>
+              {periodName ? <Txt variant="caption" muted style={{ fontWeight: '400' }}>{periodName}</Txt> : null}
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 }}>
+                <Txt variant="display" num>{formatAvg(avg?.general)}</Txt>
+                <Txt variant="headline" muted>/20</Txt>
               </View>
-              <Txt size={14} style={{ color: gap != null && gap <= 0 ? colors.good : colors.text }}>
-                {gap == null ? 'Pas encore de notes' : gap <= 0 ? 'Objectif atteint 🎉' : `Encore ${formatAvg(gap)} pt pour ton objectif`}
-              </Txt>
-              {avg?.classGeneral != null && avg.general != null ? (
-                <Txt muted size={13} style={{ marginTop: 4 }}>
-                  Classe : {formatAvg(avg.classGeneral)} ({avg.general - avg.classGeneral >= 0 ? '+' : ''}{formatAvg(avg.general - avg.classGeneral, 1)})
+              {diffClass != null ? (
+                <Txt variant="callout" muted style={{ marginTop: 2 }}>
+                  Classe {formatAvg(avg!.classGeneral)} ·{' '}
+                  <Txt variant="callout" weight="600" color={diffClass >= 0 ? colors.good : colors.bad}>
+                    {diffClass >= 0 ? '+' : '−'}{formatAvg(Math.abs(diffClass), 2)}
+                  </Txt>
                 </Txt>
               ) : null}
             </View>
-            <Ring value={avg?.general ?? 0} max={objectif} size={104} color={colors.good}>
-              <Txt size={22} weight="800">{formatAvg(objectif, 1)}</Txt>
-              <Txt muted size={10} weight="700">OBJECTIF</Txt>
+            <Ring value={avg?.general ?? 0} max={objectif} size={96} stroke={8} color={gap != null && gap <= 0 ? colors.good : accent}>
+              <Txt variant="headline" num>{formatAvg(objectif, 1)}</Txt>
+              <Txt variant="caption" muted style={{ fontSize: 10 }}>objectif</Txt>
             </Ring>
-          </Card>
-
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-            <Card onPress={() => router.push('/devoirs')} style={{ flex: 1, gap: 6 }}>
-              <Icon name="book" color={accent} />
-              <Txt size={24} weight="800">{(data?.homework ?? []).filter((h) => !h.done && h.dueDate >= ymd(today)).length}</Txt>
-              <Txt muted size={13}>devoirs à faire</Txt>
-            </Card>
-            <Card onPress={() => router.push('/messages')} style={{ flex: 1, gap: 6 }}>
-              <Icon name="mail" color={accent} />
-              <Txt size={24} weight="800">{unread}</Txt>
-              <Txt muted size={13}>message{unread > 1 ? 's' : ''} non lu{unread > 1 ? 's' : ''}</Txt>
-            </Card>
           </View>
+        )}
+        {!loading && gap != null ? (
+          <View style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Icon name="target" size={16} color={gap <= 0 ? colors.good : accent} />
+            <Txt variant="callout" style={{ flex: 1 }}>
+              {gap <= 0 ? 'Objectif atteint, continue comme ça.' : `Encore ${formatAvg(gap)} point${gap >= 2 ? 's' : ''} pour atteindre ton objectif.`}
+            </Txt>
+          </View>
+        ) : null}
+      </Card>
 
-          <SectionTitle>{nextDay ? `Cours · ${relativeDay(parseYmd(nextDay))}` : 'Cours'}</SectionTitle>
-          {dayLessons.length ? (
-            <Card style={{ gap: 12 }} onPress={() => router.push('/planning')}>
-              {dayLessons.map((l) => (
-                <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: l.color }} />
-                  <Txt muted size={13} style={{ width: 44 }}>{hm(parseYmd(l.start))}</Txt>
-                  <View style={{ flex: 1 }}>
-                    <Txt weight="600" numberOfLines={1}>{l.subject}</Txt>
-                    <Txt muted size={12} numberOfLines={1}>{[l.room && `Salle ${l.room}`, l.teacher].filter(Boolean).join(' · ')}</Txt>
-                  </View>
+      {/* Raccourcis */}
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+        <Stat icon="book" label="Devoirs" value={loading ? null : pending.length} hint={tests.length ? `${tests.length} contrôle${tests.length > 1 ? 's' : ''}` : 'à rendre'} onPress={() => router.push('/devoirs')} />
+        <Stat icon="mail" label="Messages" value={loading ? null : unread} hint={unread > 1 ? 'non lus' : 'non lu'} onPress={() => router.push('/messages')} />
+      </View>
+
+      {/* Cours */}
+      <SectionTitle>{nextDay ? `Prochains cours · ${relativeDay(parseYmd(nextDay))}` : 'Prochains cours'}</SectionTitle>
+      {loading ? <Card><Skeleton height={80} /></Card> : dayLessons.length ? (
+        <Card padded={false} onPress={() => router.push('/planning')}>
+          {dayLessons.map((l, i) => (
+            <View key={l.id}>
+              {i > 0 ? <Divider inset={76} /> : null}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 }}>
+                <View style={{ width: 48 }}>
+                  <Txt variant="headline" num>{hm(parseYmd(l.start))}</Txt>
+                  <Txt variant="caption" muted num>{hm(parseYmd(l.end))}</Txt>
                 </View>
-              ))}
-            </Card>
-          ) : (
-            <Empty icon="calendar" title="Pas de cours prévu" text="Rien dans les 7 prochains jours." />
-          )}
-
-          <SectionTitle>À faire bientôt</SectionTitle>
-          {todo.length ? (
-            <Card style={{ gap: 12 }} onPress={() => router.push('/devoirs')}>
-              {todo.map((h) => (
-                <View key={h.id} style={{ flexDirection: 'row', gap: 10 }}>
-                  <Icon name={h.isTest ? 'alert' : 'book'} color={h.isTest ? colors.warn : colors.muted} size={18} />
-                  <View style={{ flex: 1 }}>
-                    <Txt weight="600">{h.subject}</Txt>
-                    <Txt muted size={13} numberOfLines={1}>{relativeDay(parseYmd(h.dueDate))} · {h.content || 'Voir le détail'}</Txt>
-                  </View>
+                <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: l.color }} />
+                <View style={{ flex: 1 }}>
+                  <Txt variant="headline" numberOfLines={1}>{l.subject}</Txt>
+                  <Txt variant="caption" muted numberOfLines={1}>{[l.room && `Salle ${l.room}`, l.teacher].filter(Boolean).join(' · ')}</Txt>
                 </View>
-              ))}
-            </Card>
-          ) : (
-            <Empty icon="check" title="Tout est fait" text="Aucun devoir en attente." />
-          )}
+              </View>
+            </View>
+          ))}
+        </Card>
+      ) : (
+        <Empty icon="calendar" title="Aucun cours à venir" text="Rien de prévu dans les 7 prochains jours." />
+      )}
 
-          {lastGrades.length ? (
-            <>
-              <SectionTitle>Dernières notes</SectionTitle>
-              <Card style={{ gap: 12 }} onPress={() => router.push('/notes')}>
-                {lastGrades.map((g) => {
-                  const v = g.value != null ? (g.value / g.outOf) * 20 : null;
-                  return (
-                    <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                      <View style={{ flex: 1 }}>
-                        <Txt weight="600" numberOfLines={1}>{g.subject}</Txt>
-                        <Txt muted size={12} numberOfLines={1}>{g.title} · {shortDate(parseYmd(g.date))}</Txt>
-                      </View>
-                      <Txt weight="800" size={17} style={{ color: gradeColor(v) }}>
-                        {g.raw}<Txt muted size={12}>/{g.outOf}</Txt>
+      {/* Dernières notes */}
+      {!loading && lastGrades.length ? (
+        <>
+          <SectionTitle>Dernières notes</SectionTitle>
+          <Card padded={false} onPress={() => router.push('/notes')}>
+            {lastGrades.map((g, i) => {
+              const v = g.value != null ? (g.value / g.outOf) * 20 : null;
+              return (
+                <View key={g.id}>
+                  {i > 0 ? <Divider inset={16} /> : null}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 }}>
+                    <View style={{ flex: 1 }}>
+                      <Txt variant="headline" numberOfLines={1}>{g.subject}</Txt>
+                      <Txt variant="caption" muted numberOfLines={1}>{g.title} · {shortDate(parseYmd(g.date))}</Txt>
+                    </View>
+                    <View style={{ backgroundColor: alpha(gradeColor(v), 0.14), borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}>
+                      <Txt variant="headline" num color={gradeColor(v)}>
+                        {g.raw}<Txt variant="caption" color={alpha(gradeColor(v), 0.7)}>/{g.outOf}</Txt>
                       </Txt>
                     </View>
-                  );
-                })}
-              </Card>
-            </>
-          ) : null}
+                  </View>
+                </View>
+              );
+            })}
+          </Card>
         </>
-      )}
+      ) : null}
     </Screen>
+  );
+}
+
+function Stat({ icon, label, value, hint, onPress }: {
+  icon: IconName; label: string; value: number | null; hint: string; onPress: () => void;
+}) {
+  const { accent } = useSession();
+  return (
+    <Card onPress={onPress} style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: alpha(accent, 0.16), alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={icon} size={16} color={accent} />
+        </View>
+        <Txt variant="callout" muted weight="500">{label}</Txt>
+      </View>
+      {value == null ? <Skeleton width={40} height={28} style={{ marginTop: 12 }} /> : (
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10 }}>
+          <Txt variant="largeTitle" num>{value}</Txt>
+          <Txt variant="callout" muted>{hint}</Txt>
+        </View>
+      )}
+    </Card>
   );
 }

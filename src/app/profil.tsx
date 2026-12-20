@@ -1,29 +1,31 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
-import { Button, Card, IconButton, SectionTitle, Txt } from '../components/ui';
+import { Button, Card, Divider, IconButton, ListRow, Monogram, SectionTitle, Txt } from '../components/ui';
 import { DEFAULT_PROFILE, Profile, useSession } from '../store/session';
-import { ACCENTS, AccentName, alpha, colors, radius } from '../theme';
+import { ACCENT_LABELS, ACCENTS, AccentName, colors } from '../theme';
 import { formatAvg } from '../utils/text';
-
-const EMOJIS = ['🦊', '🐼', '🐯', '🦁', '🐸', '🐙', '🦄', '🐧', '🚀', '⚡️', '🎧', '🏀', '🎨', '🌸', '🔥', '🌙'];
 
 export default function ProfilScreen() {
   const insets = useSafeAreaInsets();
   const { setup } = useLocalSearchParams<{ setup?: string }>();
   const isSetup = setup === '1';
-  const { student, students, profile, saveProfile, signOut, switchStudent, mode } = useSession();
+  const { ready, student, students, profile, saveProfile, signOut, switchStudent } = useSession();
   const [p, setP] = useState<Profile | null>(profile ?? (student ? DEFAULT_PROFILE(student) : null));
 
   useEffect(() => {
-    if (!student) router.replace('/login');
-  }, [student]);
+    if (ready && !student) router.replace('/login');
+  }, [ready, student]);
+  useEffect(() => {
+    if (profile) setP(profile);
+    else if (student) setP((cur) => cur ?? DEFAULT_PROFILE(student));
+  }, [profile, student]);
 
   if (!student || !p) return null;
-  const accent = ACCENTS[p.accent];
+  const accent = ACCENTS[p.accent] ?? ACCENTS.indigo;
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
 
   async function pickPhoto() {
@@ -37,131 +39,143 @@ export default function ProfilScreen() {
     else router.back();
   }
 
+  async function logout() {
+    const go = async () => {
+      await signOut();
+      router.replace('/login');
+    };
+    if (Platform.OS === 'web') return go();
+    Alert.alert('Se déconnecter ?', 'Tes identifiants seront effacés de cet appareil.', [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Se déconnecter', style: 'destructive', onPress: go },
+    ]);
+  }
+
+  const name = p.pseudo || student.prenom;
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 20, paddingTop: (isSetup ? insets.top : 0) + 24, paddingBottom: insets.bottom + 40 }}
+      contentContainerStyle={{ padding: 20, paddingTop: (isSetup ? insets.top : 0) + 20, paddingBottom: insets.bottom + 40 }}
       keyboardShouldPersistTaps="handled"
     >
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Txt size={30} weight="800" style={{ flex: 1 }}>{isSetup ? 'Crée ton profil' : 'Mon profil'}</Txt>
+        <Txt variant="largeTitle" style={{ flex: 1 }}>{isSetup ? 'Ton profil' : 'Profil'}</Txt>
         {!isSetup ? <IconButton icon="close" onPress={() => router.back()} /> : null}
       </View>
       {isSetup ? (
-        <Txt muted style={{ marginTop: 6 }}>Bienvenue {student.prenom} ! Personnalise Oris en quelques secondes.</Txt>
+        <Txt variant="body" muted style={{ marginTop: 6 }}>
+          Connecté en tant que {student.prenom} {student.nom}. Personnalise ton espace, tu pourras le modifier plus tard.
+        </Txt>
       ) : null}
 
-      <View style={{ alignItems: 'center', marginTop: 24, gap: 12 }}>
+      <View style={{ alignItems: 'center', marginTop: 28 }}>
         <Pressable onPress={pickPhoto}>
           {p.avatarUri ? (
-            <Image source={{ uri: p.avatarUri }} style={[s.avatar, { borderColor: accent }]} />
+            <Image source={{ uri: p.avatarUri }} style={s.avatar} />
           ) : (
-            <View style={[s.avatar, { borderColor: accent, backgroundColor: alpha(accent, 0.2) }]}>
-              <Text style={{ fontSize: 52 }}>{p.emoji}</Text>
-            </View>
+            <Monogram name={name} size={104} color={accent} />
           )}
+          <View style={[s.cameraBadge, { backgroundColor: accent }]}>
+            <Icon name="camera" size={16} color="#fff" />
+          </View>
         </Pressable>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button label="Choisir une photo" variant="ghost" onPress={pickPhoto} style={{ height: 40 }} />
-          {p.avatarUri ? <Button label="Retirer" variant="ghost" onPress={() => set('avatarUri', null)} style={{ height: 40 }} /> : null}
-        </View>
+        <Txt variant="title" style={{ marginTop: 14 }}>{name}</Txt>
+        <Txt variant="callout" muted>{[student.classe, student.etablissement].filter(Boolean).join(' · ')}</Txt>
+        {p.avatarUri ? (
+          <Pressable onPress={() => set('avatarUri', null)} hitSlop={8} style={{ marginTop: 8 }}>
+            <Txt variant="callout" color={accent} weight="600">Retirer la photo</Txt>
+          </Pressable>
+        ) : null}
       </View>
 
-      {!p.avatarUri ? (
-        <>
-          <SectionTitle>Ou un emoji</SectionTitle>
-          <View style={s.wrap}>
-            {EMOJIS.map((e) => (
-              <Pressable key={e} onPress={() => set('emoji', e)} style={[s.emoji, p.emoji === e && { borderColor: accent, backgroundColor: alpha(accent, 0.2) }]}>
-                <Text style={{ fontSize: 24 }}>{e}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </>
-      ) : null}
+      <SectionTitle>Nom affiché</SectionTitle>
+      <Card padded={false}>
+        <TextInput
+          value={p.pseudo}
+          onChangeText={(v) => set('pseudo', v)}
+          placeholder={student.prenom}
+          placeholderTextColor={colors.faint}
+          maxLength={24}
+          style={s.input}
+        />
+      </Card>
 
-      <SectionTitle>Pseudo</SectionTitle>
-      <TextInput
-        value={p.pseudo}
-        onChangeText={(v) => set('pseudo', v)}
-        placeholder={student.prenom}
-        placeholderTextColor={colors.faint}
-        maxLength={24}
-        style={s.input}
-      />
-
-      <SectionTitle>Objectif de moyenne</SectionTitle>
+      <SectionTitle>Objectif de moyenne générale</SectionTitle>
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <IconButton icon="chevronLeft" onPress={() => set('objectif', Math.max(5, p.objectif - 0.5))} />
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <Txt size={34} weight="800" style={{ color: accent }}>{formatAvg(p.objectif, 1)}</Txt>
-          <Txt muted size={13}>sur 20</Txt>
+          <Txt variant="display" num color={accent} style={{ fontSize: 38 }}>{formatAvg(p.objectif, 1)}</Txt>
+          <Txt variant="caption" muted>sur 20</Txt>
         </View>
         <IconButton icon="chevronRight" onPress={() => set('objectif', Math.min(20, p.objectif + 0.5))} />
       </Card>
 
-      <SectionTitle>Couleur</SectionTitle>
-      <View style={s.wrap}>
-        {(Object.keys(ACCENTS) as AccentName[]).map((k) => (
-          <Pressable key={k} onPress={() => set('accent', k)} style={[s.color, { backgroundColor: ACCENTS[k] }]}>
-            {p.accent === k ? <Icon name="check" color="#fff" size={20} strokeWidth={3} /> : null}
-          </Pressable>
-        ))}
-      </View>
+      <SectionTitle>Couleur de l'application</SectionTitle>
+      <Card style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        {(Object.keys(ACCENTS) as AccentName[]).map((k) => {
+          const active = p.accent === k;
+          return (
+            <Pressable key={k} onPress={() => set('accent', k)} style={{ alignItems: 'center', gap: 6 }}>
+              <View style={[s.colorRing, active && { borderColor: ACCENTS[k] }]}>
+                <View style={[s.color, { backgroundColor: ACCENTS[k] }]}>
+                  {active ? <Icon name="check" color="#fff" size={16} strokeWidth={3} /> : null}
+                </View>
+              </View>
+              <Txt variant="caption" color={active ? colors.text : colors.muted}>{ACCENT_LABELS[k]}</Txt>
+            </Pressable>
+          );
+        })}
+      </Card>
 
       {students.length > 1 ? (
         <>
-          <SectionTitle>Élève</SectionTitle>
-          <View style={{ gap: 8 }}>
-            {students.map((st) => (
-              <Card
-                key={st.id}
-                onPress={() => switchStudent(st.id)}
-                style={st.id === student.id ? { borderColor: accent } : undefined}
-              >
-                <Txt weight="700">{st.prenom} {st.nom}</Txt>
-                <Txt muted size={13}>{st.classe}</Txt>
-              </Card>
+          <SectionTitle>Élève suivi</SectionTitle>
+          <Card padded={false}>
+            {students.map((st, i) => (
+              <View key={st.id}>
+                {i > 0 ? <Divider inset={58} /> : null}
+                <ListRow
+                  icon="user"
+                  label={`${st.prenom} ${st.nom}`}
+                  value={st.classe}
+                  color={st.id === student.id ? accent : undefined}
+                  chevron={false}
+                  onPress={() => switchStudent(st.id)}
+                >
+                  {st.id === student.id ? <Icon name="check" size={18} color={accent} /> : null}
+                </ListRow>
+              </View>
             ))}
-          </View>
+          </Card>
         </>
       ) : null}
 
-      <SectionTitle>Compte</SectionTitle>
-      <Card>
-        <Txt weight="700">{student.prenom} {student.nom}</Txt>
-        <Txt muted size={13}>
-          {[student.classe, student.etablissement].filter(Boolean).join(' · ')}
-          {mode === 'demo' ? ' · mode démo' : ''}
-        </Txt>
-      </Card>
-
-      <View style={{ gap: 10, marginTop: 24 }}>
-        <Button label={isSetup ? "C'est parti" : 'Enregistrer'} onPress={save} style={{ backgroundColor: accent }} />
-        <Button
-          label="Se déconnecter"
-          variant="danger"
-          icon="logout"
-          onPress={async () => {
-            await signOut();
-            router.replace('/login');
-          }}
-        />
+      <View style={{ marginTop: 28, gap: 10 }}>
+        <Button label={isSetup ? 'Continuer' : 'Enregistrer'} onPress={save} style={{ backgroundColor: accent }} />
       </View>
+
+      <SectionTitle>Compte</SectionTitle>
+      <Card padded={false}>
+        <ListRow icon="shield" label="Compte École Directe" value={student.prenom} />
+        <Divider inset={58} />
+        <ListRow icon="logout" label="Se déconnecter" color={colors.bad} chevron={false} onPress={logout} />
+      </Card>
+      <Txt variant="caption" muted style={{ textAlign: 'center', marginTop: 20, fontWeight: '400' }}>
+        Oris 1.0 · Application indépendante, non affiliée à École Directe
+      </Txt>
     </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
-  avatar: { width: 112, height: 112, borderRadius: 56, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  emoji: {
-    width: 50, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.border,
+  avatar: { width: 104, height: 104, borderRadius: 52 },
+  cameraBadge: {
+    position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, alignItems: 'center',
+    justifyContent: 'center', borderWidth: 3, borderColor: colors.bg,
   },
-  color: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  input: {
-    height: 52, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: 16, color: colors.text, fontSize: 16,
-  },
+  input: { height: 52, paddingHorizontal: 16, color: colors.text, fontSize: 16 },
+  colorRing: { padding: 3, borderRadius: 24, borderWidth: 2, borderColor: 'transparent' },
+  color: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });
+

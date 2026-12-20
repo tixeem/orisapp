@@ -3,7 +3,8 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 export type IconName =
   | 'home' | 'chart' | 'book' | 'calendar' | 'mail' | 'check' | 'chevronLeft' | 'chevronRight'
-  | 'settings' | 'logout' | 'plus' | 'alert' | 'clip' | 'trend' | 'target' | 'user' | 'close';
+  | 'settings' | 'logout' | 'plus' | 'alert' | 'clip' | 'trend' | 'target' | 'user' | 'close'
+  | 'eye' | 'eyeOff' | 'camera' | 'search' | 'lock' | 'clock' | 'pin' | 'shield' | 'users';
 
 type Props = { name: IconName; size?: number; color?: string; strokeWidth?: number };
 
@@ -67,6 +68,55 @@ export function Icon({ name, size = 22, color = '#fff', strokeWidth = 2 }: Props
         <>
           <Circle {...p} cx={12} cy={8.5} r={3.5} />
           <Path {...p} d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" />
+        </>
+      )}
+      {name === 'eye' && (
+        <>
+          <Path {...p} d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+          <Circle {...p} cx={12} cy={12} r={3} />
+        </>
+      )}
+      {name === 'eyeOff' && (
+        <>
+          <Path {...p} d="M10 5.8A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.6 3.3M6.3 7.3C3.9 9 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1.1" />
+          <Path {...p} d="M3.5 3.5l17 17M9.9 10a3 3 0 0 0 4.1 4.1" />
+        </>
+      )}
+      {name === 'camera' && (
+        <>
+          <Path {...p} d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" />
+          <Circle {...p} cx={12} cy={12.5} r={3.5} />
+        </>
+      )}
+      {name === 'search' && (
+        <>
+          <Circle {...p} cx={11} cy={11} r={6.5} />
+          <Path {...p} d="m16 16 4 4" />
+        </>
+      )}
+      {name === 'lock' && (
+        <>
+          <Rect {...p} x={5} y={10.5} width={14} height={10} rx={2.5} />
+          <Path {...p} d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+        </>
+      )}
+      {name === 'clock' && (
+        <>
+          <Circle {...p} cx={12} cy={12} r={8.5} />
+          <Path {...p} d="M12 7.5V12l3 2" />
+        </>
+      )}
+      {name === 'pin' && (
+        <>
+          <Path {...p} d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+          <Circle {...p} cx={12} cy={10} r={2.3} />
+        </>
+      )}
+      {name === 'shield' && <Path {...p} d="M12 3.5 5 6v5.5c0 4.4 3 7.9 7 9 4-1.1 7-4.6 7-9V6z" />}
+      {name === 'users' && (
+        <>
+          <Circle {...p} cx={9} cy={9} r={3.2} />
+          <Path {...p} d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6M15.5 6a3 3 0 0 1 0 6M17.5 14.6c1.6.5 2.7 2 3 4.4" />
         </>
       )}
     </Svg>

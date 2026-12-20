@@ -9,7 +9,7 @@
 import type {
   GradesData, Grade, Homework, Lesson, MessageDetail, MessageSummary, Period, Student, SubjectInfo,
 } from './types';
-import { decodeBase64, htmlToText, parseFrNumber } from '../utils/text';
+import { decodeBase64, htmlToText, parseFrNumber, prettyPerson, prettySubject } from '../utils/text';
 import { schoolYear } from '../utils/date';
 
 const BASE = 'https://api.ecoledirecte.com/v3';
@@ -99,8 +99,8 @@ function studentsFromAccount(json: Json): Student[] {
     if (acc.typeCompte === 'E') {
       students.push({
         id: acc.id,
-        prenom: acc.prenom ?? '',
-        nom: acc.nom ?? '',
+        prenom: prettyPerson(acc.prenom),
+        nom: prettyPerson(acc.nom),
         classe: acc.profile?.classe?.libelle ?? '',
         etablissement: etab,
       });
@@ -109,8 +109,8 @@ function studentsFromAccount(json: Json): Student[] {
       for (const e of acc.profile.eleves) {
         students.push({
           id: e.id,
-          prenom: e.prenom ?? '',
-          nom: e.nom ?? '',
+          prenom: prettyPerson(e.prenom),
+          nom: prettyPerson(e.nom),
           classe: e.classe?.libelle ?? '',
           etablissement: e.nomEtablissement ?? etab,
         });
@@ -192,15 +192,15 @@ export class EDClient {
         .filter((d: Json) => !d.groupeMatiere && !d.sousMatiere)
         .map((d: Json) => ({
           code: d.codeMatiere,
-          name: d.discipline,
+          name: prettySubject(d.discipline),
           coef: parseFrNumber(d.coef) ?? 1,
-          teacher: (d.professeurs ?? []).map((x: Json) => x.nom).join(', '),
+          teacher: (d.professeurs ?? []).map((x: Json) => prettyPerson(x.nom)).join(', '),
         }));
     }
     const grades: Grade[] = (data.notes ?? []).map((n: Json, i: number) => ({
       id: String(n.id ?? i),
       subjectCode: n.codeMatiere,
-      subject: n.libelleMatiere,
+      subject: prettySubject(n.libelleMatiere),
       title: n.devoir || 'Évaluation',
       value: parseFrNumber(n.valeur),
       raw: String(n.valeur ?? ''),
@@ -232,12 +232,12 @@ export class EDClient {
         list.push({
           id: item.idDevoir,
           dueDate: date,
-          subject: item.matiere,
+          subject: prettySubject(item.matiere),
           givenOn: item.donneLe,
           done: d?.aFaire?.effectue ?? !!item.effectue,
           isTest: !!(item.interrogation || d?.interrogation),
           content: htmlToText(decodeBase64(d?.aFaire?.contenu)),
-          teacher: d?.nomProf?.replace(/^\s*par\s+/i, '') ?? '',
+          teacher: prettyPerson(d?.nomProf?.replace(/^\s*par\s+/i, '')),
         });
       }
     });
@@ -261,8 +261,8 @@ export class EDClient {
       id: String(c.id),
       start: String(c.start_date).replace(' ', 'T'),
       end: String(c.end_date).replace(' ', 'T'),
-      subject: c.matiere || c.text || 'Cours',
-      teacher: c.prof ?? '',
+      subject: prettySubject(c.matiere || c.text),
+      teacher: prettyPerson(c.prof),
       room: c.salle ?? '',
       color: c.color || '#7C6CF6',
       cancelled: !!c.isAnnule,
@@ -277,7 +277,7 @@ export class EDClient {
     return (data.messages?.received ?? []).map((m: Json) => ({
       id: m.id,
       subject: m.subject || '(sans objet)',
-      from: [m.from?.civilite, m.from?.prenom, m.from?.nom].filter(Boolean).join(' ') || m.from?.name || '',
+      from: prettyPerson([m.from?.civilite, m.from?.prenom, m.from?.nom].filter(Boolean).join(' ') || m.from?.name),
       date: m.date,
       read: !!m.read,
     }));
@@ -290,7 +290,7 @@ export class EDClient {
     return {
       id: m.id,
       subject: m.subject || '(sans objet)',
-      from: [m.from?.civilite, m.from?.prenom, m.from?.nom].filter(Boolean).join(' ') || m.from?.name || '',
+      from: prettyPerson([m.from?.civilite, m.from?.prenom, m.from?.nom].filter(Boolean).join(' ') || m.from?.name),
       date: m.date,
       read: true,
       content: htmlToText(decodeBase64(m.content)),

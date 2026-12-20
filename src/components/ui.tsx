@@ -1,15 +1,48 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
-  ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleProp, StyleSheet, Text, TextStyle,
-  View, ViewStyle,
+  ActivityIndicator, Animated, Image, Pressable, RefreshControl, ScrollView, StyleProp, StyleSheet, Text,
+  TextStyle, View, ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { alpha, colors, radius } from '../theme';
+import { alpha, colors, hashColor, initials, radius, type, TypeName } from '../theme';
 import { useSession } from '../store/session';
 import { Icon, IconName } from './Icon';
 
+/* ---------- Texte ---------- */
+
+export function Txt({ children, style, variant = 'body', color, muted, num, numberOfLines, size, weight }: {
+  children: React.ReactNode;
+  style?: StyleProp<TextStyle>;
+  variant?: TypeName;
+  color?: string;
+  muted?: boolean;
+  /** Chiffres à chasse fixe (alignement des notes). */
+  num?: boolean;
+  numberOfLines?: number;
+  size?: number;
+  weight?: TextStyle['fontWeight'];
+}) {
+  return (
+    <Text
+      numberOfLines={numberOfLines}
+      style={[
+        type[variant],
+        { color: color ?? (muted ? colors.muted : colors.text) },
+        num && { fontVariant: ['tabular-nums'] },
+        size != null && { fontSize: size },
+        weight != null && { fontWeight: weight },
+        style,
+      ]}
+    >
+      {children}
+    </Text>
+  );
+}
+
+/* ---------- Mise en page ---------- */
+
 export function Screen({
-  title, subtitle, right, children, refreshing, onRefresh, scroll = true,
+  title, subtitle, right, children, refreshing, onRefresh, header = true,
 }: {
   title?: string;
   subtitle?: string;
@@ -17,180 +50,281 @@ export function Screen({
   children: React.ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
-  scroll?: boolean;
+  /** false pour les écrans affichés sous un en-tête de navigation natif. */
+  header?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { accent } = useSession();
-  const header = title ? (
-    <View style={styles.header}>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.title}>{title}</Text>
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-      </View>
-      {right}
-    </View>
-  ) : null;
-  const pad = { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 110, paddingHorizontal: 18 };
-  if (!scroll) return <View style={[styles.screen, pad]}>{header}{children}</View>;
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={pad}
+      contentContainerStyle={{
+        paddingTop: header ? insets.top + 14 : 12,
+        paddingBottom: insets.bottom + 110,
+        paddingHorizontal: 20,
+      }}
       refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={accent} /> : undefined}
+      keyboardShouldPersistTaps="handled"
     >
-      {header}
+      {title ? (
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Txt variant="largeTitle">{title}</Txt>
+            {subtitle ? <Txt variant="callout" muted style={{ marginTop: 2 }}>{subtitle}</Txt> : null}
+          </View>
+          {right}
+        </View>
+      ) : null}
       {children}
     </ScrollView>
   );
 }
 
-export function Card({ children, style, onPress }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
+export function Card({ children, style, onPress, padded = true }: {
+  children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; padded?: boolean;
+}) {
+  const base = [styles.card, padded && { padding: 16 }, style];
   if (onPress) {
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => [styles.card, style, pressed && { opacity: 0.8 }]}>
+      <Pressable onPress={onPress} style={({ pressed }) => [...base, pressed && { transform: [{ scale: 0.985 }], opacity: 0.92 }]}>
         {children}
       </Pressable>
     );
   }
-  return <View style={[styles.card, style]}>{children}</View>;
+  return <View style={base}>{children}</View>;
 }
 
-export function Txt({ children, style, muted, size, weight, numberOfLines }: {
-  children: React.ReactNode; style?: StyleProp<TextStyle>; muted?: boolean; size?: number;
-  weight?: TextStyle['fontWeight']; numberOfLines?: number;
-}) {
+export function SectionTitle({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <Text
-      numberOfLines={numberOfLines}
-      style={[{ color: muted ? colors.muted : colors.text, fontSize: size ?? 15, fontWeight: weight ?? '400' }, style]}
-    >
-      {children}
-    </Text>
+    <View style={[styles.row, { marginTop: 28, marginBottom: 10, paddingHorizontal: 2 }]}>
+      <Txt variant="overline" muted style={{ flex: 1 }}>{children}</Txt>
+      {right}
+    </View>
   );
 }
 
+export function Divider({ inset = 0 }: { inset?: number }) {
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.borderStrong, marginLeft: inset }} />;
+}
+
+/** Ligne de liste type « Réglages » (dans une Card padded={false}). */
+export function ListRow({ icon, label, value, onPress, color, chevron = true, children }: {
+  icon?: IconName; label: string; value?: string; onPress?: () => void; color?: string; chevron?: boolean;
+  children?: React.ReactNode;
+}) {
+  const content = (
+    <View style={[styles.row, { paddingHorizontal: 16, minHeight: 52, gap: 12 }]}>
+      {icon ? (
+        <View style={[styles.rowIcon, { backgroundColor: alpha(color ?? colors.muted, 0.16) }]}>
+          <Icon name={icon} size={17} color={color ?? colors.muted} />
+        </View>
+      ) : null}
+      <Txt variant="headline" weight="500" color={color === colors.bad ? colors.bad : undefined} style={{ flex: 1 }}>{label}</Txt>
+      {children}
+      {value ? <Txt variant="callout" muted>{value}</Txt> : null}
+      {onPress && chevron ? <Icon name="chevronRight" size={16} color={colors.faint} /> : null}
+    </View>
+  );
+  if (!onPress) return content;
+  return <Pressable onPress={onPress} style={({ pressed }) => pressed && { backgroundColor: colors.surface2 }}>{content}</Pressable>;
+}
+
+/* ---------- Contrôles ---------- */
+
 export function Button({ label, onPress, variant = 'primary', icon, loading, disabled, style }: {
-  label: string; onPress: () => void; variant?: 'primary' | 'ghost' | 'danger'; icon?: IconName;
+  label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger'; icon?: IconName;
   loading?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const { accent } = useSession();
-  const bg = variant === 'primary' ? accent : variant === 'danger' ? alpha(colors.bad, 0.15) : colors.surface2;
+  const bg = variant === 'primary' ? accent : variant === 'danger' ? alpha(colors.bad, 0.12) : colors.surface2;
   const fg = variant === 'primary' ? '#fff' : variant === 'danger' ? colors.bad : colors.text;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 }, style]}
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: bg, opacity: disabled ? 0.45 : 1 },
+        pressed && { transform: [{ scale: 0.98 }], opacity: 0.9 },
+        style,
+      ]}
     >
       {loading ? <ActivityIndicator color={fg} /> : (
         <>
           {icon ? <Icon name={icon} color={fg} size={18} /> : null}
-          <Text style={{ color: fg, fontSize: 16, fontWeight: '700' }}>{label}</Text>
+          <Text style={{ color: fg, fontSize: 16, fontWeight: '600' }}>{label}</Text>
         </>
       )}
     </Pressable>
   );
 }
 
-/** Rangée de choix horizontaux (filtres, périodes…). */
+/** Contrôle segmenté pleine largeur. */
 export function Segmented<T extends string>({ options, value, onChange }: {
+  options: { value: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void;
+}) {
+  return (
+    <View style={styles.segmented}>
+      {options.map((o) => {
+        const active = o.value === value;
+        return (
+          <Pressable key={o.value} onPress={() => onChange(o.value)} style={[styles.segment, active && styles.segmentActive]}>
+            <Txt variant="callout" weight="600" color={active ? colors.text : colors.muted} numberOfLines={1}>
+              {o.label}{o.count ? ` · ${o.count}` : ''}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Puces défilantes (périodes…). */
+export function Chips<T extends string>({ options, value, onChange }: {
   options: { value: T; label: string }[]; value: T; onChange: (v: T) => void;
 }) {
   const { accent } = useSession();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -20 }}>
+      <View style={{ width: 12 }} />
       {options.map((o) => {
         const active = o.value === value;
         return (
           <Pressable
             key={o.value}
             onPress={() => onChange(o.value)}
-            style={[styles.chip, active && { backgroundColor: alpha(accent, 0.2), borderColor: accent }]}
+            style={[styles.chip, active && { backgroundColor: accent, borderColor: accent }]}
           >
-            <Text style={{ color: active ? colors.text : colors.muted, fontWeight: '600', fontSize: 14 }}>{o.label}</Text>
+            <Txt variant="callout" weight="600" color={active ? '#fff' : colors.muted}>{o.label}</Txt>
           </Pressable>
         );
       })}
+      <View style={{ width: 12 }} />
     </ScrollView>
   );
 }
 
 export function IconButton({ icon, onPress, color }: { icon: IconName; onPress: () => void; color?: string }) {
   return (
-    <Pressable onPress={onPress} hitSlop={10} style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.7 }]}>
-      <Icon name={icon} color={color ?? colors.text} size={20} />
+    <Pressable onPress={onPress} hitSlop={10} style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.6 }]}>
+      <Icon name={icon} color={color ?? colors.text} size={18} />
     </Pressable>
   );
 }
 
-export function Avatar({ size = 48 }: { size?: number }) {
-  const { profile, accent } = useSession();
-  const s = { width: size, height: size, borderRadius: size / 2 };
-  if (profile?.avatarUri) return <Image source={{ uri: profile.avatarUri }} style={[s, { borderWidth: 2, borderColor: accent }]} />;
+export function Badge({ label, color }: { label: string; color: string }) {
   return (
-    <View style={[s, styles.center, { backgroundColor: alpha(accent, 0.25), borderWidth: 2, borderColor: accent }]}>
-      <Text style={{ fontSize: size * 0.5 }}>{profile?.emoji ?? '🙂'}</Text>
+    <View style={{ backgroundColor: alpha(color, 0.16), borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 }}>
+      <Txt variant="caption" weight="700" color={color} style={{ fontSize: 10.5, letterSpacing: 0.4 }}>{label}</Txt>
     </View>
   );
 }
 
-export function Loading() {
-  const { accent } = useSession();
+/* ---------- Avatars ---------- */
+
+/** Avatar du profil : photo, sinon initiales sur la couleur d'accent. */
+export function Avatar({ size = 44 }: { size?: number }) {
+  const { profile, student, accent } = useSession();
+  const name = profile?.pseudo || `${student?.prenom ?? ''} ${student?.nom ?? ''}`;
+  if (profile?.avatarUri) {
+    return <Image source={{ uri: profile.avatarUri }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+  }
+  return <Monogram name={name} size={size} color={accent} />;
+}
+
+export function Monogram({ name, size = 40, color }: { name: string; size?: number; color?: string }) {
+  const c = color ?? hashColor(name);
   return (
-    <View style={[styles.center, { paddingVertical: 60 }]}>
-      <ActivityIndicator color={accent} size="large" />
+    <View style={[styles.center, { width: size, height: size, borderRadius: size / 2, backgroundColor: alpha(c, 0.2) }]}>
+      <Text style={{ color: c, fontSize: size * 0.38, fontWeight: '700' }}>{initials(name)}</Text>
+    </View>
+  );
+}
+
+/* ---------- États ---------- */
+
+/** Bloc gris animé affiché pendant le chargement. */
+export function Skeleton({ height = 16, width = '100%', radius: r = 8, style }: {
+  height?: number; width?: number | `${number}%`; radius?: number; style?: StyleProp<ViewStyle>;
+}) {
+  const o = useRef(new Animated.Value(0.5)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(o, { toValue: 1, duration: 700, useNativeDriver: true }),
+        Animated.timing(o, { toValue: 0.5, duration: 700, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [o]);
+  return <Animated.View style={[{ height, width, borderRadius: r, backgroundColor: colors.surface2, opacity: o }, style]} />;
+}
+
+/** Liste de cartes squelettes. */
+export function SkeletonList({ count = 4, height = 72 }: { count?: number; height?: number }) {
+  return (
+    <View style={{ gap: 10 }}>
+      {Array.from({ length: count }).map((_, i) => (
+        <Card key={i} style={{ height, justifyContent: 'center', gap: 8 }}>
+          <Skeleton width="45%" height={14} />
+          <Skeleton width="75%" height={11} />
+        </Card>
+      ))}
     </View>
   );
 }
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <Card style={{ alignItems: 'center', gap: 12, borderColor: alpha(colors.bad, 0.4) }}>
-      <Icon name="alert" color={colors.bad} size={28} />
-      <Txt style={{ textAlign: 'center' }}>{message}</Txt>
-      {onRetry ? <Button label="Réessayer" variant="ghost" onPress={onRetry} /> : null}
+    <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}>
+      <View style={[styles.center, { width: 44, height: 44, borderRadius: 22, backgroundColor: alpha(colors.bad, 0.14) }]}>
+        <Icon name="alert" color={colors.bad} size={20} />
+      </View>
+      <Txt variant="headline">Chargement impossible</Txt>
+      <Txt variant="callout" muted style={{ textAlign: 'center' }}>{message}</Txt>
+      {onRetry ? <Button label="Réessayer" variant="secondary" onPress={onRetry} style={{ marginTop: 6, height: 42 }} /> : null}
     </Card>
   );
 }
 
 export function Empty({ icon, title, text }: { icon: IconName; title: string; text?: string }) {
   return (
-    <Card style={{ alignItems: 'center', gap: 8, paddingVertical: 36 }}>
-      <Icon name={icon} color={colors.faint} size={40} strokeWidth={1.6} />
-      <Txt size={18} weight="700">{title}</Txt>
-      {text ? <Txt muted style={{ textAlign: 'center' }}>{text}</Txt> : null}
+    <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 32 }}>
+      <View style={[styles.center, { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface2, marginBottom: 6 }]}>
+        <Icon name={icon} color={colors.muted} size={22} />
+      </View>
+      <Txt variant="headline">{title}</Txt>
+      {text ? <Txt variant="callout" muted style={{ textAlign: 'center' }}>{text}</Txt> : null}
     </Card>
-  );
-}
-
-export function SectionTitle({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
-  return (
-    <View style={[styles.row, { marginTop: 22, marginBottom: 10 }]}>
-      <Txt size={13} weight="700" muted style={{ flex: 1, letterSpacing: 1, textTransform: 'uppercase' }}>{children}</Txt>
-      {right}
-    </View>
   );
 }
 
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 18, gap: 12 },
-  title: { color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: -0.5 },
-  subtitle: { color: colors.muted, fontSize: 14, marginTop: 2 },
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, gap: 12 },
   card: {
-    backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16, borderWidth: 1, borderColor: colors.border,
+    backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong, overflow: 'hidden',
   },
   button: {
     height: 52, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     paddingHorizontal: 18,
   },
+  segmented: {
+    flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 12, padding: 3,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong,
+  },
+  segment: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 9 },
+  segmentActive: { backgroundColor: colors.surface3 },
   chip: {
-    paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.border,
+    paddingHorizontal: 15, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong,
   },
   iconBtn: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center',
+    width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center',
   },
+  rowIcon: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
 });

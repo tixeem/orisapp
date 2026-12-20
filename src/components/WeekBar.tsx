@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useSession } from '../store/session';
 import { alpha, colors } from '../theme';
-import { addDays, DAYS_SHORT, sameDay, shortDate } from '../utils/date';
+import { addDays, DAYS_SHORT, MONTHS, sameDay, startOfWeek } from '../utils/date';
 import { IconButton, Txt } from './ui';
 
 /** Navigation semaine + sélection d'un jour (lundi → vendredi). */
@@ -16,13 +16,23 @@ export function WeekBar({ monday, onWeek, selected, onSelect, dots }: {
   const { accent } = useSession();
   const days = [0, 1, 2, 3, 4].map((i) => addDays(monday, i));
   const today = new Date();
+  const isThisWeek = sameDay(startOfWeek(today), monday);
+  const friday = days[4];
+  const label = monday.getMonth() === friday.getMonth()
+    ? `${monday.getDate()} – ${friday.getDate()} ${MONTHS[friday.getMonth()]}`
+    : `${monday.getDate()} ${MONTHS[monday.getMonth()].slice(0, 4)}. – ${friday.getDate()} ${MONTHS[friday.getMonth()].slice(0, 4)}.`;
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Txt variant="headline">{label}</Txt>
+          {!isThisWeek ? (
+            <Pressable onPress={() => onWeek(startOfWeek(today))} hitSlop={6}>
+              <Txt variant="caption" color={accent}>Revenir à cette semaine</Txt>
+            </Pressable>
+          ) : <Txt variant="caption" muted>Cette semaine</Txt>}
+        </View>
         <IconButton icon="chevronLeft" onPress={() => onWeek(addDays(monday, -7))} />
-        <Txt weight="700" size={17} style={{ flex: 1, textAlign: 'center' }}>
-          {shortDate(monday)} – {shortDate(addDays(monday, 4))}
-        </Txt>
         <IconButton icon="chevronRight" onPress={() => onWeek(addDays(monday, 7))} />
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -34,17 +44,18 @@ export function WeekBar({ monday, onWeek, selected, onSelect, dots }: {
             <Pressable
               key={d.toISOString()}
               onPress={() => onSelect?.(d)}
+              disabled={!onSelect}
               style={{
-                flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 16, gap: 2,
+                flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 14, gap: 3,
                 backgroundColor: active ? accent : colors.surface,
-                borderWidth: 1, borderColor: active ? accent : isToday ? alpha(accent, 0.6) : colors.border,
+                borderWidth: 1, borderColor: active ? accent : isToday ? alpha(accent, 0.5) : colors.border,
               }}
             >
-              <Txt size={12} style={{ color: active ? '#fff' : colors.muted }}>{DAYS_SHORT[d.getDay()]}</Txt>
-              <Txt size={19} weight="800" style={{ color: active ? '#fff' : colors.text }}>{d.getDate()}</Txt>
-              <View style={{ height: 6, flexDirection: 'row', gap: 3 }}>
+              <Txt variant="caption" color={active ? alpha('#FFFFFF', 0.8) : colors.muted}>{DAYS_SHORT[d.getDay()]}</Txt>
+              <Txt variant="title" num color={active ? '#fff' : isToday ? accent : colors.text}>{d.getDate()}</Txt>
+              <View style={{ height: 4, flexDirection: 'row', gap: 3 }}>
                 {Array.from({ length: Math.min(n, 3) }).map((_, i) => (
-                  <View key={i} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: active ? '#fff' : accent }} />
+                  <View key={i} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: active ? '#fff' : accent }} />
                 ))}
               </View>
             </Pressable>
@@ -54,4 +65,3 @@ export function WeekBar({ monday, onWeek, selected, onSelect, dots }: {
     </View>
   );
 }
-

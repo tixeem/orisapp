@@ -17,8 +17,9 @@ const TABS: { name: string; label: string; icon: IconName }[] = [
 ];
 
 export default function TabsLayout() {
-  const { student, profile, accent } = useSession();
+  const { ready, student, profile, accent } = useSession();
   const insets = useSafeAreaInsets();
+  if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (!student) return <Redirect href="/login" />;
   if (!profile) return <Redirect href="/profil?setup=1" />;
 

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Card, Empty, ErrorBox, Loading, Screen, Txt } from '../../components/ui';
+import { Icon } from '../../components/Icon';
+import { Badge, Card, Empty, ErrorBox, Screen, SkeletonList, Txt } from '../../components/ui';
 import { WeekBar } from '../../components/WeekBar';
 import { useLoader } from '../../hooks/useLoader';
 import { useSession } from '../../store/session';
-import { alpha, colors } from '../../theme';
+import { colors } from '../../theme';
 import { addDays, hm, longDate, parseYmd, sameDay, startOfWeek, ymd } from '../../utils/date';
 
 function initialDay() {
@@ -26,48 +27,54 @@ export default function Planning() {
   const lessons = (data ?? [])
     .filter((l) => sameDay(parseYmd(l.start), day))
     .sort((a, b) => a.start.localeCompare(b.start));
-  const minutes = lessons.filter((l) => !l.cancelled).reduce((m, l) => m + (parseYmd(l.end).getTime() - parseYmd(l.start).getTime()) / 60000, 0);
+  const active = lessons.filter((l) => !l.cancelled && l.subject);
+  const minutes = active.reduce((m, l) => m + (parseYmd(l.end).getTime() - parseYmd(l.start).getTime()) / 60000, 0);
+  const range = active.length ? `${hm(parseYmd(active[0].start))} – ${hm(parseYmd(active[active.length - 1].end))}` : null;
 
   return (
-    <Screen
-      title="Planning"
-      subtitle={`${longDate(day)}${minutes ? ` · ${Math.floor(minutes / 60)}h${String(Math.round(minutes % 60)).padStart(2, '0')} de cours` : ''}`}
-      refreshing={refreshing}
-      onRefresh={refresh}
-    >
+    <Screen title="Planning" subtitle={longDate(day)} refreshing={refreshing} onRefresh={refresh}>
       <WeekBar
         monday={monday}
         onWeek={(m) => setDay(m)}
         selected={day}
         onSelect={setDay}
-        dots={(d) => Math.min(3, Math.ceil((data ?? []).filter((l) => sameDay(parseYmd(l.start), d) && !l.cancelled).length / 2))}
+        dots={(d) => Math.min(3, Math.ceil((data ?? []).filter((l) => sameDay(parseYmd(l.start), d) && !l.cancelled && l.subject).length / 2))}
       />
-      <View style={{ marginTop: 16, gap: 10 }}>
-        {loading ? <Loading /> : error ? <ErrorBox message={error} onRetry={reload} /> : lessons.length === 0 ? (
-          <Empty icon="calendar" title="Aucun cours" text="Profite de ta journée !" />
+
+      {!loading && range ? (
+        <View style={{ flexDirection: 'row', gap: 16, marginTop: 18, paddingHorizontal: 2 }}>
+          <Meta icon="clock" text={`${Math.floor(minutes / 60)} h ${String(Math.round(minutes % 60)).padStart(2, '0')} de cours`} />
+          <Meta icon="calendar" text={range} />
+        </View>
+      ) : null}
+
+      <View style={{ marginTop: 14, gap: 8 }}>
+        {loading ? <SkeletonList count={4} /> : error ? <ErrorBox message={error} onRetry={reload} /> : lessons.length === 0 ? (
+          <Empty icon="calendar" title="Aucun cours" text="Pas de cours prévu ce jour-là." />
         ) : (
           lessons.map((l) => {
             const holiday = !l.subject || /cong/i.test(l.label);
             return (
               <View key={l.id} style={{ flexDirection: 'row', gap: 12 }}>
-                <View style={{ width: 46, paddingTop: 14 }}>
-                  <Txt weight="700" size={14}>{hm(parseYmd(l.start))}</Txt>
-                  <Txt muted size={12}>{hm(parseYmd(l.end))}</Txt>
+                <View style={{ width: 44, paddingTop: 14, alignItems: 'flex-end' }}>
+                  <Txt variant="callout" weight="600" num>{hm(parseYmd(l.start))}</Txt>
+                  <Txt variant="caption" muted num>{hm(parseYmd(l.end))}</Txt>
                 </View>
-                <Card
-                  style={{
-                    flex: 1, flexDirection: 'row', gap: 12, padding: 14,
-                    backgroundColor: alpha(l.color, 0.12), borderColor: alpha(l.color, 0.35),
-                    opacity: l.cancelled ? 0.55 : 1,
-                  }}
-                >
-                  <View style={{ width: 4, borderRadius: 2, backgroundColor: l.color }} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Txt weight="700" style={{ textDecorationLine: l.cancelled ? 'line-through' : 'none' }}>
-                      {holiday ? l.label || 'Congés' : l.subject}
-                    </Txt>
-                    <Txt muted size={13}>{[l.room && `Salle ${l.room}`, l.teacher].filter(Boolean).join(' · ')}</Txt>
-                    {l.cancelled ? <Txt size={12} weight="700" style={{ color: colors.bad }}>ANNULÉ</Txt> : null}
+                <Card style={{ flex: 1, flexDirection: 'row', gap: 12, padding: 14, opacity: l.cancelled ? 0.6 : 1 }}>
+                  <View style={{ width: 3, borderRadius: 2, backgroundColor: holiday ? colors.faint : l.color }} />
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Txt variant="headline" style={{ flexShrink: 1, textDecorationLine: l.cancelled ? 'line-through' : 'none' }}>
+                        {holiday ? l.label || 'Congés' : l.subject}
+                      </Txt>
+                      {l.cancelled ? <Badge label="ANNULÉ" color={colors.bad} /> : null}
+                    </View>
+                    {!holiday ? (
+                      <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>
+                        {l.room ? <Meta icon="pin" text={l.room} small /> : null}
+                        {l.teacher ? <Meta icon="user" text={l.teacher} small /> : null}
+                      </View>
+                    ) : null}
                   </View>
                 </Card>
               </View>
@@ -78,3 +85,13 @@ export default function Planning() {
     </Screen>
   );
 }
+
+function Meta({ icon, text, small }: { icon: 'clock' | 'calendar' | 'pin' | 'user'; text: string; small?: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      <Icon name={icon} size={small ? 13 : 15} color={colors.muted} />
+      <Txt variant={small ? 'caption' : 'callout'} muted style={small ? { fontWeight: '400' } : undefined}>{text}</Txt>
+    </View>
+  );
+}
+

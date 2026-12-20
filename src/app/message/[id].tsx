@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { View } from 'react-native';
 import { Icon } from '../../components/Icon';
-import { Card, ErrorBox, Loading, Screen, Txt } from '../../components/ui';
+import { Card, Divider, ErrorBox, Monogram, Screen, SkeletonList, Txt } from '../../components/ui';
 import { useLoader } from '../../hooks/useLoader';
 import { useSession } from '../../store/session';
 import { colors } from '../../theme';
@@ -14,28 +14,36 @@ export default function MessageScreen() {
   const { data, error, loading, reload } = useLoader(() => api.message(Number(id)), [api, id]);
 
   return (
-    <Screen>
-      {loading ? <Loading /> : error ? <ErrorBox message={error} onRetry={reload} /> : data ? (
-        <View style={{ gap: 14 }}>
-          <Txt size={24} weight="800">{data.subject}</Txt>
-          <View>
-            <Txt weight="600">{data.from}</Txt>
-            {data.date ? (
-              <Txt muted size={13}>{longDate(parseYmd(data.date))} à {data.date.slice(11, 16)}</Txt>
-            ) : null}
+    <Screen header={false}>
+      {loading ? <SkeletonList count={2} height={100} /> : error ? <ErrorBox message={error} onRetry={reload} /> : data ? (
+        <View style={{ gap: 16 }}>
+          <Txt variant="title" style={{ fontSize: 24, lineHeight: 30 }}>{data.subject}</Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Monogram name={data.from || 'École'} size={42} />
+            <View style={{ flex: 1 }}>
+              <Txt variant="headline">{data.from || 'École'}</Txt>
+              {data.date ? <Txt variant="caption" muted style={{ fontWeight: '400' }}>{longDate(parseYmd(data.date))} à {data.date.slice(11, 16)}</Txt> : null}
+            </View>
           </View>
-          <Card>
-            <Txt style={{ lineHeight: 23 }}>{data.content || '(message vide)'}</Txt>
-          </Card>
+          <Divider />
+          <Txt variant="body" style={{ lineHeight: 24 }}>{data.content || 'Ce message est vide.'}</Txt>
           {data.files.length ? (
-            <Card style={{ gap: 8 }}>
-              <Txt muted size={13}>Pièces jointes (à ouvrir sur École Directe)</Txt>
-              {data.files.map((f) => (
-                <View key={f} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  <Icon name="clip" size={16} color={colors.muted} />
-                  <Txt size={14}>{f}</Txt>
+            <Card padded={false} style={{ marginTop: 8 }}>
+              <View style={{ padding: 14, paddingBottom: 8 }}>
+                <Txt variant="overline" muted>Pièces jointes</Txt>
+              </View>
+              {data.files.map((f, i) => (
+                <View key={f + i}>
+                  {i > 0 ? <Divider inset={44} /> : null}
+                  <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 }}>
+                    <Icon name="clip" size={17} color={colors.muted} />
+                    <Txt variant="callout" style={{ flex: 1 }} numberOfLines={1}>{f}</Txt>
+                  </View>
                 </View>
               ))}
+              <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+                <Txt variant="caption" muted style={{ fontWeight: '400' }}>Les pièces jointes s'ouvrent depuis le site École Directe.</Txt>
+              </View>
             </Card>
           ) : null}
         </View>

@@ -40,7 +40,8 @@ const ENTITIES: Record<string, string> = {
 export function htmlToText(html: string): string {
   return html
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|li|h\d|tr)>/gi, '\n')
+    .replace(/<\/(p|h\d)>/gi, '\n\n')
+    .replace(/<\/(div|li|tr)>/gi, '\n')
     .replace(/<li[^>]*>/gi, '• ')
     .replace(/<[^>]+>/g, '')
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
@@ -62,4 +63,48 @@ export function parseFrNumber(v: unknown): number | null {
 export function formatAvg(v: number | null | undefined, digits = 2): string {
   if (v == null || !Number.isFinite(v)) return '—';
   return v.toFixed(digits).replace('.', ',');
+}
+
+const SUBJECT_NAMES: [RegExp, string][] = [
+  [/^MATH/, 'Mathématiques'],
+  [/^FRAN/, 'Français'],
+  [/^HIST.*G[EÉ]O|^HISTOIRE-G/, 'Histoire-Géographie'],
+  [/^(ANGLAIS|AGL)/, 'Anglais'],
+  [/^(ESPAGNOL|ESP)/, 'Espagnol'],
+  [/^(ALLEMAND|ALL)/, 'Allemand'],
+  [/^ITALIEN/, 'Italien'],
+  [/^LATIN/, 'Latin'],
+  [/^GREC/, 'Grec'],
+  [/^(SCIENCES? VIE|SVT)/, 'SVT'],
+  [/^(PHYSIQUE|PH-CH|PHY)/, 'Physique-Chimie'],
+  [/^(ED\.?\s*PHYSIQUE|EPS)/, 'EPS'],
+  [/^TECHNO/, 'Technologie'],
+  [/^(ARTS PLA|ARTS PLASTIQUES)/, 'Arts plastiques'],
+  [/^(EDUCATION MUSICALE|ED\.?\s*MUSIC|MUSIQUE)/, 'Éducation musicale'],
+  [/^(ENS\.? MORAL|EMC|ENSEIGNEMT MORAL)/, 'EMC'],
+  [/^PHILO/, 'Philosophie'],
+  [/^(SC\.? ECONO|SES)/, 'SES'],
+  [/^NSI/, 'NSI'],
+  [/^SNT/, 'SNT'],
+  [/^ENSEIGN.*SCIENTIFIQUE/, 'Enseignement scientifique'],
+  [/^VIE DE CLASSE/, 'Vie de classe'],
+];
+
+/** "MATHEMATIQUES" -> "Mathématiques" ; autre texte tout en majuscules -> "Première lettre en majuscule". */
+export function prettySubject(name: string | null | undefined): string {
+  const raw = (name ?? '').trim();
+  if (!raw) return '';
+  const up = raw.toUpperCase();
+  for (const [re, label] of SUBJECT_NAMES) if (re.test(up)) return label;
+  if (raw !== up) return raw;
+  const lower = raw.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+/** "M. PETIT" -> "M. Petit", "Mme MARTIN-ROUX" -> "Mme Martin-Roux". */
+export function prettyPerson(name: string | null | undefined): string {
+  return (name ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/[A-ZÀ-ÖØ-Þ]{2,}/g, (w) => w.charAt(0) + w.slice(1).toLowerCase());
 }
