@@ -1,6 +1,6 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
@@ -50,13 +50,40 @@ function CardTitle({ icon, children }: { icon: UiIconName; children: React.React
 /* ---------- Vue d'une ville ---------- */
 
 export function CityView({ name, gps, f, refreshing, onRefresh, error, topColor }: {
-  name: string; gps?: boolean; f: Forecast; refreshing: boolean; onRefresh: () => void; error?: string | null; topColor: string;
+  name: string; gps?: boolean; f: Forecast; refreshing: boolean; onRefresh: () => unknown; error?: string | null; topColor: string;
 }) {
+  void refreshing;
   const insets = useSafeAreaInsets();
   const [y] = useState(() => new Animated.Value(0));
   const today = f.days[0];
   const temp = useAnimatedNumber(f.current.temp, 1100);
   const { layout } = usePlaces();
+
+  // iOS laisse parfois la page décalée vers le bas après « tirer pour actualiser »
+  // (chargement trop rapide, ou doigt encore posé). On garde l'indicateur au moins
+  // 700 ms, puis on remet la page en place si besoin (même correctif que dans Oris).
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const offsetY = useRef(0);
+  const dragging = useRef(false);
+  const [pulling, setPulling] = useState(false);
+  const settle = useCallback(() => {
+    setTimeout(() => {
+      if (!dragging.current && offsetY.current < 0) scrollRef.current?.scrollTo({ y: 0, animated: true });
+    }, 350);
+  }, []);
+  const handleRefresh = useCallback(async () => {
+    setPulling(true);
+    const started = Date.now();
+    try {
+      await onRefresh();
+    } finally {
+      const wait = Math.max(0, 700 - (Date.now() - started));
+      setTimeout(() => {
+        setPulling(false);
+        settle();
+      }, wait);
+    }
+  }, [onRefresh, settle]);
   const bigOpacity = y.interpolate({ inputRange: [0, 110], outputRange: [1, 0], extrapolate: 'clamp' });
   const smallOpacity = y.interpolate({ inputRange: [90, 140], outputRange: [0, 1], extrapolate: 'clamp' });
 
@@ -70,12 +97,20 @@ export function CityView({ name, gps, f, refreshing, onRefresh, error, topColor 
       </Animated.View>
 
       <Animated.ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: insets.top + 36, paddingBottom: insets.bottom + 90, paddingHorizontal: 16 }}
+        ref={scrollRef}
+        // La zone qui défile commence sous la barre d'état : l'indicateur de
+        // chargement n'est plus caché sous la Dynamic Island.
+        style={{ flex: 1, marginTop: insets.top }}
+        contentContainerStyle={{ paddingTop: 36, paddingBottom: insets.bottom + 90, paddingHorizontal: 16 }}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true })}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFFFFF" />}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
+          useNativeDriver: true,
+          listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => { offsetY.current = e.nativeEvent.contentOffset.y; },
+        })}
+        onScrollBeginDrag={() => { dragging.current = true; }}
+        onScrollEndDrag={() => { dragging.current = false; if (!pulling) settle(); }}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={handleRefresh} tintColor="#FFFFFF" />}
       >
         {/* En-tête */}
         <Animated.View style={{ marginBottom: 34, opacity: bigOpacity }}>
