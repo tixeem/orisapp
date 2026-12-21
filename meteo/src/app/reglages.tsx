@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, PanResponder, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { T } from '../components/CityView';
@@ -26,6 +26,8 @@ export default function Reglages() {
   const shown = layout.filter((s) => s.on);
   const hidden = layout.filter((s) => !s.on);
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  // Bloque le défilement dès qu'un doigt se pose sur une poignée (sinon iOS fait défiler la page).
+  const [lock, setLock] = useState(false);
 
   function close() {
     if (router.canGoBack()) router.back();
@@ -63,7 +65,7 @@ export default function Reglages() {
         </PressScale>
       </View>
 
-      <ScrollView scrollEnabled={!drag} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 30 }}>
+      <ScrollView scrollEnabled={!drag && !lock} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 30 }}>
         <FadeIn>
           <Preview shown={shown} />
         </FadeIn>
@@ -82,6 +84,7 @@ export default function Reglages() {
                 count={shown.length}
                 drag={drag}
                 setDrag={setDrag}
+                setLock={setLock}
                 onDrop={reorder}
                 onRemove={() => hide(sec.id)}
                 canRemove={shown.length > 1}
@@ -91,7 +94,7 @@ export default function Reglages() {
           <View style={s.tipRow}>
             <Handle size={14} color="rgba(255,255,255,0.45)" />
             <T size={13} color="rgba(255,255,255,0.5)" style={{ flex: 1 }}>
-              Maintiens la poignée et fais glisser pour changer l&apos;ordre.
+              Fais glisser la poignée (ou reste appuyé sur un bloc) pour changer l&apos;ordre.
             </T>
           </View>
         </FadeIn>
@@ -141,10 +144,11 @@ export default function Reglages() {
 
 /* ---------- Ligne déplaçable ---------- */
 
-function DragRow({ sec, index, count, drag, setDrag, onDrop, onRemove, canRemove }: {
+function DragRow({ sec, index, count, drag, setDrag, setLock, onDrop, onRemove, canRemove }: {
   sec: Section; index: number; count: number;
   drag: { from: number; to: number } | null;
   setDrag: (d: { from: number; to: number } | null) => void;
+  setLock: (v: boolean) => void;
   onDrop: (from: number, to: number) => void;
   onRemove: () => void;
   canRemove: boolean;
@@ -154,13 +158,14 @@ function DragRow({ sec, index, count, drag, setDrag, onDrop, onRemove, canRemove
   const [shiftV] = useState(() => new Animated.Value(0));
   const [lift] = useState(() => new Animated.Value(0));
   // Valeurs à jour pour le geste (créé une seule fois).
-  const latest = useRef({ index, count, to: index, onDrop, setDrag });
+  const latest = useRef({ index, count, to: index, onDrop, setDrag, setLock, armed: false, active: false });
   useEffect(() => {
     latest.current.index = index;
     latest.current.count = count;
     latest.current.onDrop = onDrop;
     latest.current.setDrag = setDrag;
-  }, [index, count, onDrop, setDrag]);
+    latest.current.setLock = setLock;
+  }, [index, count, onDrop, setDrag, setLock]);
 
   const dragging = drag?.from === index;
 
@@ -175,18 +180,20 @@ function DragRow({ sec, index, count, drag, setDrag, onDrop, onRemove, canRemove
     else shiftV.setValue(0);
   }, [shift, drag, shiftV]);
 
-  const [pan] = useState(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: () => true,
+  // Même geste pour la poignée (immédiat) et pour un appui long sur la ligne.
+  const handlers = {
     onPanResponderTerminationRequest: () => false,
+    onShouldBlockNativeResponder: () => true,
     onPanResponderGrant: () => {
       const { index: i } = latest.current;
       latest.current.to = i;
+      latest.current.active = true;
+      latest.current.setLock(true);
       latest.current.setDrag({ from: i, to: i });
       tap('light');
       Animated.spring(lift, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 6 }).start();
     },
-    onPanResponderMove: (_, g) => {
+    onPanResponderMove: (_: unknown, g: { dy: number }) => {
       const { index: i, count: n } = latest.current;
       const min = -i * ROW;
       const max = (n - 1 - i) * ROW;
@@ -200,16 +207,32 @@ function DragRow({ sec, index, count, drag, setDrag, onDrop, onRemove, canRemove
     },
     onPanResponderRelease: () => finish(),
     onPanResponderTerminate: () => finish(),
+  };
+  const [pan] = useState(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onStartShouldSetPanResponderCapture: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    ...handlers,
+  }));
+  // Appui long sur la ligne : la ligne « s'arme », puis le moindre mouvement la déplace.
+  const [rowPan] = useState(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => false,
+    onMoveShouldSetPanResponderCapture: () => latest.current.armed,
+    onMoveShouldSetPanResponder: () => latest.current.armed,
+    ...handlers,
   }));
 
   function finish() {
-    const { index: i, to, onDrop: drop, setDrag: set } = latest.current;
+    const { index: i, to, onDrop: drop, setDrag: set, setLock: unlock } = latest.current;
+    latest.current.armed = false;
+    latest.current.active = false;
     Animated.parallel([
       Animated.spring(dy, { toValue: (to - i) * ROW, useNativeDriver: true, speed: 30, bounciness: 2 }),
       Animated.timing(lift, { toValue: 0, duration: 160, useNativeDriver: true }),
     ]).start(() => {
       dy.setValue(0);
       set(null);
+      unlock(false);
       drop(i, to);
     });
   }
@@ -226,6 +249,7 @@ function DragRow({ sec, index, count, drag, setDrag, onDrop, onRemove, canRemove
       }}
     >
       <Animated.View
+        {...rowPan.panHandlers}
         style={[
           s.row,
           { backgroundColor: '#1C1C1E', borderRadius: 12 },
@@ -242,11 +266,35 @@ function DragRow({ sec, index, count, drag, setDrag, onDrop, onRemove, canRemove
         <View style={[s.icon, { backgroundColor: 'rgba(74,155,245,0.18)' }]}>
           <UiIcon name={meta.icon} size={17} color={BLUE} />
         </View>
-        <View style={{ flex: 1 }}>
+        <Pressable
+          style={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center' }}
+          delayLongPress={260}
+          onLongPress={() => {
+            latest.current.armed = true;
+            latest.current.setLock(true);
+            tap('light');
+            Animated.spring(lift, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 6 }).start();
+          }}
+          onPressOut={() => {
+            // Relâché sans bouger : on désarme.
+            setTimeout(() => {
+              if (latest.current.active) return;
+              latest.current.armed = false;
+              latest.current.setLock(false);
+              Animated.timing(lift, { toValue: 0, duration: 160, useNativeDriver: true }).start();
+            }, 0);
+          }}
+        >
           <T size={16} weight="500" lines={1}>{meta.label}</T>
           <T size={12} color="rgba(255,255,255,0.5)" lines={1}>{meta.tile ? 'Petite tuile' : 'Grand bloc'}</T>
-        </View>
-        <View {...pan.panHandlers} style={s.handle} accessibilityLabel="Déplacer">
+        </Pressable>
+        <View
+          {...pan.panHandlers}
+          onTouchStart={() => latest.current.setLock(true)}
+          onTouchEnd={() => { if (!latest.current.active) latest.current.setLock(false); }}
+          style={s.handle}
+          accessibilityLabel="Déplacer"
+        >
           <Handle size={20} color={dragging ? '#FFFFFF' : 'rgba(255,255,255,0.45)'} />
         </View>
       </Animated.View>
@@ -320,7 +368,7 @@ const s = StyleSheet.create({
   rowLine: { position: 'absolute', top: 0, left: 98, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.12)' },
   roundBtn: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  handle: { width: 44, height: ROW, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  handle: { width: 64, height: ROW, alignItems: 'center', justifyContent: 'center', marginRight: -14 },
   tipRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, marginHorizontal: 8 },
   reset: { marginTop: 28, height: 50, borderRadius: 14, backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center' },
 });

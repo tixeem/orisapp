@@ -11,7 +11,7 @@ export default function Root() {
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' }, animationDuration: 320 }}>
           <Stack.Screen name="index" options={{ animation: 'fade' }} />
-          <Stack.Screen name="reglages" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="reglages" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom', gestureEnabled: false }} />
           <Stack.Screen name="villes" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />
         </Stack>
       </PlacesProvider>
