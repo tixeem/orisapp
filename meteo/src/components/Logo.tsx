@@ -49,3 +49,55 @@ export function Logo({ size = 96, spinning }: { size?: number; spinning?: boolea
     </View>
   );
 }
+
+/** Petit soleil qui tourne (écrans de chargement). */
+export function SunSpinner({ size = 64 }: { size?: number }) {
+  const [spin] = useState(() => new Animated.Value(0));
+  const [pulse] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true }));
+    const b = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+    ]));
+    a.start();
+    b.start();
+    return () => { a.stop(); b.stop(); };
+  }, [spin, pulse]);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Halo doux */}
+      <Animated.View
+        style={{
+          position: 'absolute', width: size * 0.62, height: size * 0.62, borderRadius: size,
+          backgroundColor: 'rgba(255,214,10,0.35)',
+          transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) }],
+          opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
+        }}
+      />
+      {/* Rayons qui tournent */}
+      <Animated.View
+        style={{
+          position: 'absolute', width: size, height: size,
+          transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }],
+        }}
+      >
+        <Svg width={size} height={size} viewBox="0 0 100 100">
+          {Array.from({ length: 8 }, (_, i) => {
+            const a = (i * Math.PI) / 4;
+            return (
+              <Path
+                key={i}
+                d={`M${50 + Math.cos(a) * 30} ${50 + Math.sin(a) * 30}L${50 + Math.cos(a) * 44} ${50 + Math.sin(a) * 44}`}
+                stroke="#FFD60A" strokeWidth={7} strokeLinecap="round"
+              />
+            );
+          })}
+        </Svg>
+      </Animated.View>
+      <Svg width={size} height={size} viewBox="0 0 100 100" style={{ position: 'absolute' }}>
+        <Circle cx={50} cy={50} r={20} fill="#FFD60A" />
+      </Svg>
+    </View>
+  );
+}

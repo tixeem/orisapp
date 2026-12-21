@@ -5,7 +5,7 @@ import { Animated, FlatList, Platform, StyleSheet, useWindowDimensions, View } f
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { kindOf, Place } from '../api/meteo';
 import { CityView, T } from '../components/CityView';
-import { Logo } from '../components/Logo';
+import { Logo, SunSpinner } from '../components/Logo';
 import { FadeIn, Pop, PressScale } from '../components/motion';
 import { Sky, skyColors } from '../components/Sky';
 import { UiIcon } from '../components/WeatherIcon';
@@ -34,7 +34,7 @@ export default function Home() {
     return (
       <View style={s.center}>
         <Sky kind="clear" isDay />
-        <Pop><Logo size={92} spinning /></Pop>
+        <Pop><SunSpinner size={72} /></Pop>
       </View>
     );
   }
@@ -135,7 +135,7 @@ function CityPage({ place, gps }: { place: Place; gps: boolean }) {
             </PressScale>
           </FadeIn>
         ) : (
-          <Pop><Logo size={72} spinning /></Pop>
+          <Pop><SunSpinner size={64} /></Pop>
         )}
       </View>
     );
