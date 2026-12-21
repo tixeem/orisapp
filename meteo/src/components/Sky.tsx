@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { Kind } from '../api/meteo';
 
 const SKIES: Record<Kind, { day: [string, string, string]; night: [string, string, string] }> = {
@@ -143,14 +143,18 @@ function Stars() {
 function Clouds({ dense }: { dense: boolean }) {
   const { width } = useWindowDimensions();
   const list = dense
-    ? [{ y: 40, s: 1.6, dur: 90000, op: 0.16 }, { y: 160, s: 1.2, dur: 70000, op: 0.12 }, { y: 300, s: 1.9, dur: 110000, op: 0.1 }]
-    : [{ y: 70, s: 1.3, dur: 80000, op: 0.14 }, { y: 230, s: 1, dur: 65000, op: 0.1 }];
+    ? [{ y: 30, s: 1.5, dur: 90000, op: 0.22 }, { y: 170, s: 1.1, dur: 70000, op: 0.16 }, { y: 330, s: 1.7, dur: 110000, op: 0.12 }]
+    : [{ y: 60, s: 1.2, dur: 80000, op: 0.2 }, { y: 240, s: 0.9, dur: 65000, op: 0.14 }];
   return (
     <>
       {list.map((c, i) => <Cloud key={i} {...c} width={width} offset={0.15 + i * 0.3} />)}
     </>
   );
 }
+
+const PUFFS: [number, number, number, number][] = [
+  [85, 110, 65, 50], [150, 85, 80, 65], [215, 105, 70, 55], [120, 128, 70, 42], [185, 130, 75, 42],
+];
 
 function Cloud({ y, s, dur, op, width, offset }: { y: number; s: number; dur: number; op: number; width: number; offset: number }) {
   const [v] = useState(() => new Animated.Value(offset));
@@ -165,6 +169,7 @@ function Cloud({ y, s, dur, op, width, offset }: { y: number; s: number; dur: nu
     return () => { stopped = true; v.stopAnimation(); };
   }, [v, dur, offset]);
   const w = 220 * s;
+  const [gid] = useState(() => `cloud${Math.random().toString(36).slice(2, 8)}`);
   return (
     <Animated.View
       style={{
@@ -172,8 +177,18 @@ function Cloud({ y, s, dur, op, width, offset }: { y: number; s: number; dur: nu
         transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-w, width] }) }],
       }}
     >
-      <Svg width={w} height={w * 0.5} viewBox="0 0 220 110">
-        <Path d="M40 100h140a35 35 0 0 0 4-69.8A55 55 0 0 0 78 28a40 40 0 0 0-38 72z" fill="#FFFFFF" />
+      {/* Nuage doux : plusieurs « bouffées » floues, entièrement dans le cadre (rien n'est coupé). */}
+      <Svg width={w} height={w * 0.6} viewBox="0 0 300 180">
+        <Defs>
+          <RadialGradient id={gid} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={1} />
+            <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity={0.75} />
+            <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        {PUFFS.map(([cx, cy, rx, ry], i) => (
+          <Ellipse key={i} cx={cx} cy={cy} rx={rx} ry={ry} fill={`url(#${gid})`} />
+        ))}
       </Svg>
     </Animated.View>
   );

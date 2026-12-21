@@ -1,7 +1,7 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Animated, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { Animated, AppState, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import {
@@ -177,8 +177,20 @@ function blocks(layout: Section[]): Block[] {
 
 type HourItem = { key: string; label: string; code?: number; isDay?: boolean; temp?: string; prob?: number; event?: 'sunrise' | 'sunset' };
 
+function useMinute() {
+  const [m, setM] = useState(() => Math.floor(Date.now() / 60_000));
+  React.useEffect(() => {
+    const t = setInterval(() => setM(Math.floor(Date.now() / 60_000)), 20_000);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') setM(Math.floor(Date.now() / 60_000)); });
+    return () => { clearInterval(t); sub.remove(); };
+  }, []);
+  return m;
+}
+
 function Hourly({ f }: { f: Forecast }) {
+  const minute = useMinute();
   const items = useMemo<HourItem[]>(() => {
+    void minute;
     const now = cityNow(f);
     let i0 = f.hours.findIndex((h) => localMs(h.time) > now) - 1;
     if (i0 < 0) i0 = 0;
@@ -203,7 +215,7 @@ function Hourly({ f }: { f: Forecast }) {
       }
     }
     return list.sort((a, b) => a.t - b.t);
-  }, [f]);
+  }, [f, minute]);
 
   return (
     <Glass style={{ marginBottom: 10 }}>

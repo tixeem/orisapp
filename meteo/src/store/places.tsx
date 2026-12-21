@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
+import { AppState } from 'react-native';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { forecast, Forecast, Place } from '../api/meteo';
 import { normalizeLayout, Section } from './layout';
@@ -147,6 +148,15 @@ export function useForecast(id: string | null, lat?: number, lon?: number) {
     load();
     return () => { alive = false; };
   }, [id, load]);
+
+  // Données fraîches : on recharge en revenant dans l'app (si plus de 10 min) et toutes les 15 min.
+  useEffect(() => {
+    if (!id) return;
+    const stale = () => !data || Date.now() - data.fetchedAt > 10 * 60_000;
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active' && stale()) load(); });
+    const t = setInterval(() => { if (AppState.currentState === 'active') load(); }, 15 * 60_000);
+    return () => { sub.remove(); clearInterval(t); };
+  }, [id, data, load]);
 
   return { data, error, refreshing, refresh: () => load(true) };
 }
