@@ -29,7 +29,7 @@ export default function RootLayout() {
           <Stack.Screen name="fiche/[id]" options={{ headerShown: true, title: '', headerBackTitle: 'Cours' }} />
           <Stack.Screen name="revision" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />
           <Stack.Screen name="gemini" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="accueil-reglages" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="accueil-reglages" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom', gestureEnabled: false }} />
           <Stack.Screen name="nouveau-message" options={{ presentation: 'modal' }} />
           <Stack.Screen name="simulateur" options={{ presentation: 'modal' }} />
           <Stack.Screen name="travail" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />
