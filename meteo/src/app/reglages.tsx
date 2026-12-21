@@ -57,7 +57,7 @@ export default function Reglages() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <View style={[s.top, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 10 }]}>
+      <View style={[s.top, { paddingTop: insets.top + 8 }]}>
         <View style={{ width: 60 }} />
         <T size={17} weight="600" style={{ flex: 1, textAlign: 'center' }}>Modifier l&apos;accueil</T>
         <PressScale onPress={close} style={s.done} hitSlop={8}>
