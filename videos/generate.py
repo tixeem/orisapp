@@ -1,7 +1,7 @@
 """Vidéos satisfaisantes : anneaux + balles (1080x1920, 60 i/s, son synchronisé).
 
 pip install numpy opencv-python-headless pillow   (+ ffmpeg)
-python generate.py [evasion|multiplication|orbites|croissance ...] [--sim]
+python generate.py [evasion|multiplication|orbites|elise|croissance ...] [--sim]
 """
 import colorsys, math, subprocess, sys, wave
 from functools import lru_cache
@@ -130,6 +130,16 @@ def tone(midi, dur=1.4):
 tone = lru_cache(None)(tone)
 
 
+@lru_cache(None)
+def piano(midi, dur=2.2):
+    f = 440 * 2 ** ((midi - 69) / 12)
+    t = np.arange(int(dur * SR)) / SR
+    d = 1.6 * 2 ** ((midi - 60) / 24)
+    s = sum(np.sin(2 * np.pi * f * k * math.sqrt(1 + 0.0004 * k * k) * t) * np.exp(-t * d * (0.7 + 0.45 * k)) / k ** 1.5
+            for k in range(1, 11) if f * k < 16000)
+    return s * np.minimum(1, t / 0.003) * np.minimum(1, (dur - t) / 0.2)
+
+
 def shatter(rng):
     n = int(0.45 * SR)
     t = np.arange(n) / SR
@@ -143,7 +153,7 @@ def mix(events, dur, loop, path):
     n = int(round(dur * SR))
     buf = np.zeros((n + 4 * SR, 2))
     for t, m, v, pan in events:
-        s = shatter(rng) if m == "shatter" else tone(m)
+        s = shatter(rng) if m == "shatter" else piano(m[1]) if isinstance(m, tuple) else tone(m)
         i = int(t * SR)
         s = s[:max(0, len(buf) - i)]
         th = (np.clip(pan, -1, 1) * 0.7 + 1) * np.pi / 4
@@ -383,6 +393,87 @@ def orbites(ev, draw, n=14, dur=40, slow=12):
         yield finish(img, 0.9)
 
 
+# ---------- 3 bis. orbites jouant la Lettre à Élise (Beethoven, domaine public) ----------
+# une mesure = 6 doubles croches ; "." = silence ; main droite / main gauche
+_A = ["E5 D#5 E5 B4 D5 C5 /", "A4 . . C4 E4 A4 / A2 E3 A3", "B4 . . E4 G#4 B4 / E2 E3 G#3",
+      "C5 . . E4 E5 D#5 / A2 E3 A3", "E5 D#5 E5 B4 D5 C5 /", "A4 . . C4 E4 A4 / A2 E3 A3",
+      "B4 . . E4 C5 B4 / E2 E3 G#3"]
+_FIN, _SUITE = ["A4 . . . E5 D#5 / A2 E3 A3"], ["A4 . . B4 C5 D5 / A2 E3 A3"]
+_B = ["E5 . . G4 F5 E5 / C3 G3 C4", "D5 . . F4 E5 D5 / G2 G3 B3", "C5 . . E4 D5 C5 / A2 E3 A3",
+      "B4 . E4 E4 E5 E4 / E2 E3", ". E5 E6 D#5 E5 D#5 /", "E5 D#5 E5 D#5 E5 D#5 /"]
+ELISE = _A + _FIN + _A + _SUITE + _B + _A + _FIN
+
+
+def score(bars, unit, lead=2):
+    """-> durée, [(temps, midi, main, nom)] ; lead = levée ramenée au début (boucle)"""
+    names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+    N, out = 6 * len(bars), []
+    for b, bar in enumerate(bars):
+        for hand, part in enumerate(bar.split("/")):
+            for k, q in enumerate(part.split()):
+                if q != ".":
+                    out.append(((b * 6 + k + lead) % N * unit, names.index(q[:-1]) + 12 * (int(q[-1]) + 1), hand, q[:-1]))
+    return N * unit, sorted(out)
+
+
+def elise(ev, draw, unit=0.2):
+    dur, notes = score(ELISE, unit)
+    rings = {}
+    for t, m, hand, q in notes:
+        ev.append((t, ("piano", m), 0.4 if hand else 0.6, -0.35 if hand else 0.25))
+        rings.setdefault((hand, q), []).append(t)
+    # un anneau par note et par main ; les plus jouées au centre
+    tracks = sorted(rings.values(), key=len, reverse=True)
+    n, N = len(tracks), int(round(dur * FPS))
+    rad = np.linspace(100, 484, n)
+    tt = np.arange(-60, N) / FPS  # marge pour les traînées
+    phase, since = [], []
+    for ts in tracks:
+        ts, c = np.array(ts), len(ts)
+        gap = np.diff(np.r_[ts, ts[0] + dur])
+        inc = np.ones(c)
+        if c % 2:  # nombre pair de demi-tours : la boucle se referme
+            inc[np.argmax(gap)] = 2
+        sl = inc / gap
+        prev = np.roll(sl, 1)
+        m = 2 * sl * prev / (sl + prev)  # pentes monotones (Hermite)
+        y = np.r_[0, np.cumsum(inc)[:-1]]
+        u = (tt - ts[0]) % dur
+        i = np.searchsorted(ts - ts[0], u + 1e-9, side="right") - 1
+        x = (u - (ts - ts[0])[i]) / gap[i]
+        g = gap[i]
+        ph = (y[i] + inc[i] * (3 * x**2 - 2 * x**3) + g * m[i] * (x**3 - 2 * x**2 + x)
+              + g * np.roll(m, -1)[i] * (x**3 - x**2))
+        phase.append(np.unwrap(ph * np.pi) - np.pi / 2)
+        since.append(x * g)
+    for f in range(N):
+        if not draw:
+            yield None
+            continue
+        img = np.zeros((H, W, 3), np.uint8)
+        for sg in (-1, 1):
+            cv2.line(img, (int(CX), int(CY + sg * 75)), (int(CX), int(CY + sg * 525)), (60, 60, 60), 3, cv2.LINE_AA)
+        balls = []
+        for i in range(n):
+            fl = math.exp(-since[i][f + 60] * 5)
+            c = hue(0.5 + 0.5 * i / n)
+            arc(img, rad[i], 0, 2 * np.pi, mul(c, 0.2 + 0.8 * fl), 3 + int(round(3 * fl)))
+            balls.append((i, phase[i][f + 60], fl, c))
+        for i, a, fl, c in balls:
+            back = min(a - phase[i][f + 44], 2.2)
+            L = max(1, int(back * rad[i] / 7))
+            for j in range(L, 0, -1):
+                u = 1 - j / (L + 1)
+                b = a - back * j / L
+                disc(img, CX + rad[i] * math.cos(b), CY + rad[i] * math.sin(b), 10 * u + 1, mul(c, 0.2 + 0.7 * u))
+        for i, a, fl, c in balls:
+            x, y = CX + rad[i] * math.cos(a), CY + rad[i] * math.sin(a)
+            disc(img, x, y, 12 + 6 * fl, c)
+            disc(img, x, y, 7 + 5 * fl, (255, 255, 255))
+        yield finish(img, 0.9)
+    elise.check = tracks, phase
+
+
 # ---------- 4. croissance : la balle grossit à chaque rebond ----------
 def croissance(ev, draw, seed=2, grow=7.0):
     rng = np.random.default_rng(seed)
@@ -443,7 +534,8 @@ def croissance(ev, draw, seed=2, grow=7.0):
         f += 1
 
 
-VIDEOS = {"evasion": evasion, "multiplication": multiplication, "orbites": orbites, "croissance": croissance}
+VIDEOS = {"evasion": evasion, "multiplication": multiplication, "orbites": orbites, "elise": elise,
+          "croissance": croissance}
 
 
 def render(name):
@@ -461,7 +553,7 @@ def render(name):
     ff.stdin.close()
     if ff.wait():
         raise SystemExit("ffmpeg a échoué")
-    mix(ev, n / FPS, name == "orbites", wav)
+    mix(ev, n / FPS, name in ("orbites", "elise"), wav)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-i", wav, "-c:v", "copy",
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", mp4], check=True)
     raw.unlink(); wav.unlink()
