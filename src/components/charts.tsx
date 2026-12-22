@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { alpha, colors } from '../theme';
-import { useProgress } from './motion';
+import { ease, useProgress } from './motion';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -13,8 +13,16 @@ export function Ring({ value, max = 20, size = 120, stroke = 10, color, children
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const pct = Math.max(0, Math.min(1, value / max));
-  const p = useProgress([pct], 1100, 150);
-  const offset = p.interpolate({ inputRange: [0, 1], outputRange: [c, c * (1 - pct)] });
+  const [p] = useState(() => new Animated.Value(0));
+  const first = useRef(true);
+  useEffect(() => {
+    // Au premier affichage l'anneau se remplit ; ensuite il glisse vers la nouvelle valeur.
+    Animated.timing(p, {
+      toValue: pct, duration: first.current ? 1100 : 320, delay: first.current ? 120 : 0, easing: ease.out, useNativeDriver: false,
+    }).start();
+    first.current = false;
+  }, [p, pct]);
+  const offset = p.interpolate({ inputRange: [0, 1], outputRange: [c, 0] });
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={{ position: 'absolute' }}>
@@ -40,8 +48,10 @@ export function LineChart({ points, target, color, width, height = 150 }: {
   const padT = 10;
   const padB = 10;
   const all = target != null ? [...points, target] : points;
-  const min = Math.floor(Math.min(...all) - 1);
-  const max = Math.ceil(Math.max(...all) + 1);
+  const min = Math.max(0, Math.floor(Math.min(...all) - 1));
+  // Écart pair : le repère du milieu tombe sur un nombre entier.
+  const top = Math.ceil(Math.max(...all) + 1);
+  const max = (top - min) % 2 ? top + 1 : top;
   const w = width - padL - 6;
   const h = height - padT - padB;
   const x = (i: number) => padL + (i / (points.length - 1)) * w;
@@ -61,7 +71,7 @@ export function LineChart({ points, target, color, width, height = 150 }: {
         {ticks.map((t) => (
           <React.Fragment key={t}>
             <Line x1={padL} x2={width} y1={y(t)} y2={y(t)} stroke={colors.border} strokeWidth={1} />
-            <SvgText x={0} y={y(t) + 4} fill={colors.faint} fontSize={11}>{t}</SvgText>
+            <SvgText x={0} y={y(t) + 4} fill={colors.faint} fontSize={11} fontFamily="Helvetica">{t}</SvgText>
           </React.Fragment>
         ))}
         {target != null ? (

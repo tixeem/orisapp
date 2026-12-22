@@ -4,8 +4,8 @@ import { View } from 'react-native';
 import { LineChart } from '../../components/charts';
 import { GradeMask } from '../../components/GradeMask';
 import { Icon } from '../../components/Icon';
-import { PressScale, Slide, useAnimatedNumber } from '../../components/motion';
-import { Card, Chips, Divider, Empty, ErrorBox, Skeleton, SkeletonList, Screen, SectionTitle, Txt } from '../../components/ui';
+import { FadeIn, PressScale, Slide } from '../../components/motion';
+import { Card, Chips, CountUp, Divider, Empty, ErrorBox, Skeleton, SkeletonList, Screen, SectionTitle, Txt } from '../../components/ui';
 import { useLoader } from '../../hooks/useLoader';
 import { getGrades } from '../../store/cache';
 import { useSession } from '../../store/session';
@@ -29,7 +29,6 @@ export default function Notes() {
   const history = useMemo(() => (data && period ? averageHistory(data, period) : []), [data, period]);
   const objectif = profile?.objectif ?? 14;
   const trend = history.length >= 2 ? history[history.length - 1].value - history[Math.max(0, history.length - 4)].value : null;
-  const animatedAvg = useAnimatedNumber(res?.general ?? null);
   const diff = res?.general != null && res.classGeneral != null ? res.general - res.classGeneral : null;
 
   return (
@@ -47,13 +46,14 @@ export default function Notes() {
             setPeriod(p);
           }} />
 
-          <GradeMask style={{ marginTop: 16 }}>
+          <FadeIn delay={40} style={{ marginTop: 16 }}>
+          <GradeMask>
           <Card style={{ padding: 20 }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
               <View style={{ flex: 1 }}>
                 <Txt variant="overline" muted>Moyenne de la période</Txt>
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 }}>
-                  <Txt variant="display" num>{formatAvg(animatedAvg ?? res?.general)}</Txt>
+                  <CountUp variant="display" value={res?.general ?? null} format={formatAvg} />
                   <Txt variant="headline" muted>/20</Txt>
                 </View>
               </View>
@@ -97,7 +97,9 @@ export default function Notes() {
             </View>
           </Card>
           </GradeMask>
+          </FadeIn>
 
+          <FadeIn delay={100}>
           <PressScale onPress={() => router.push({ pathname: '/simulateur', params: { period: period ?? '' } })} style={{ marginTop: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surface, borderRadius: 14, padding: 16 }}>
               <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: alpha(accent, 0.16), alignItems: 'center', justifyContent: 'center' }}>
@@ -110,7 +112,9 @@ export default function Notes() {
               <Icon name="chevronRight" size={16} color={colors.faint} />
             </View>
           </PressScale>
+          </FadeIn>
 
+          <FadeIn delay={160}>
           <SectionTitle right={res?.subjects.length ? <Txt variant="caption" muted>{res.subjects.length} matières</Txt> : undefined}>
             Matières
           </SectionTitle>
@@ -158,6 +162,7 @@ export default function Notes() {
             </GradeMask>
             </Slide>
           ) : <Empty icon="chart" title="Aucune note" text="Pas encore de note sur cette période." />}
+          </FadeIn>
           <Txt variant="caption" muted style={{ marginTop: 14, textAlign: 'center', fontWeight: '400' }}>
             Moyennes calculées à partir de tes notes, elles peuvent légèrement différer du bulletin.
           </Txt>
@@ -169,6 +174,5 @@ export default function Notes() {
 
 /** Moyenne d'une matière qui défile jusqu'à sa valeur. */
 function AnimatedAvg({ value }: { value: number | null }) {
-  const v = useAnimatedNumber(value, 700);
-  return <Txt variant="title" num color={gradeColor(value)}>{formatAvg(v ?? value)}</Txt>;
+  return <CountUp variant="title" value={value} format={formatAvg} duration={700} color={gradeColor(value)} />;
 }

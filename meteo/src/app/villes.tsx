@@ -4,10 +4,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { deg, kindOf, labelOf, Place, searchPlaces } from '../api/meteo';
+import { deg, labelOf, Place, searchPlaces } from '../api/meteo';
 import { T } from '../components/CityView';
 import { animateLayout, FadeIn, PressScale } from '../components/motion';
-import { skyColors } from '../components/Sky';
+import { defaultSky, skyColors, skyOf } from '../components/Sky';
 import { UiIcon, WeatherIcon } from '../components/WeatherIcon';
 import { useForecast, usePlaces } from '../store/places';
 
@@ -57,7 +57,7 @@ export default function Villes() {
   const showResults = query.trim().length >= 2;
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#000', paddingTop: insets.top + 8 }}>
+    <View style={{ flex: 1, backgroundColor: '#080D18', paddingTop: insets.top + 8 }}>
       <View style={s.head}>
         <T size={34} weight="700" style={{ flex: 1 }}>Météo</T>
         <PressScale onPress={() => router.push('/reglages')} style={s.close} hitSlop={8}>
@@ -156,7 +156,6 @@ function PlaceCard({ place, gps, editing, onPress, onRemove }: {
   place: Place; gps: boolean; editing: boolean; onPress: () => void; onRemove: () => void;
 }) {
   const { data } = useForecast(place.id, place.lat, place.lon);
-  const k = data ? kindOf(data.current.code) : 'partly';
   const day = data ? data.current.isDay : true;
   const time = data ? new Date(Date.now() + data.offset * 1000).toISOString().slice(11, 16) : '';
   return (
@@ -168,7 +167,12 @@ function PlaceCard({ place, gps, editing, onPress, onRemove }: {
       ) : null}
       <PressScale onPress={onPress} style={{ flex: 1 }} scaleTo={0.97} disabled={editing}>
         <View style={s.card}>
-          <LinearGradient colors={skyColors(k, day)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={skyColors(defaultSky())} style={StyleSheet.absoluteFill} />
+          {data ? (
+            <FadeIn distance={0} style={StyleSheet.absoluteFill}>
+              <LinearGradient colors={skyColors(skyOf(data))} style={{ flex: 1 }} />
+            </FadeIn>
+          ) : null}
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <T size={21} weight="700" lines={1} style={{ flexShrink: 1 }}>{gps ? 'Ma position' : place.name}</T>
@@ -203,6 +207,6 @@ const s = StyleSheet.create({
   input: { flex: 1, color: '#FFFFFF', fontSize: 17, height: 40 },
   result: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 6, borderRadius: 10, gap: 10 },
   card: { height: 112, borderRadius: 18, overflow: 'hidden', padding: 14, flexDirection: 'row' },
-  remove: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#FF453A', alignItems: 'center', justifyContent: 'center' },
+  remove: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#FF6161', alignItems: 'center', justifyContent: 'center' },
   hint: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.08)' },
 });

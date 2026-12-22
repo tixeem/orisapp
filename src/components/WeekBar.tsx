@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, View } from 'react-native';
+import { useSession } from '../store/session';
+import { alpha, colors, textOn } from '../theme';
+import { addDays, DAYS_SHORT, MONTHS, sameDay, startOfWeek } from '../utils/date';
+import { spring } from './motion';
+import { IconButton, Txt } from './ui';
 
 const GAP = 6;
-import { useSession } from '../store/session';
-import { alpha, colors } from '../theme';
-import { addDays, DAYS_SHORT, MONTHS, sameDay, startOfWeek } from '../utils/date';
-import { IconButton, Txt } from './ui';
 
 /** Navigation semaine + sélection d'un jour (lundi → vendredi). */
 export function WeekBar({ monday, onWeek, selected, onSelect, dots }: {
@@ -22,7 +23,7 @@ export function WeekBar({ monday, onWeek, selected, onSelect, dots }: {
   const cellW = (w - GAP * 4) / 5;
   const x = useRef(new Animated.Value(Math.max(0, selIndex))).current;
   useEffect(() => {
-    if (selIndex >= 0) Animated.spring(x, { toValue: selIndex, useNativeDriver: true, speed: 20, bounciness: 5 }).start();
+    if (selIndex >= 0) Animated.spring(x, { toValue: selIndex, ...spring.snappy }).start();
   }, [selIndex, x]);
   const today = new Date();
   const isThisWeek = sameDay(startOfWeek(today), monday);
@@ -67,11 +68,11 @@ export function WeekBar({ monday, onWeek, selected, onSelect, dots }: {
                 backgroundColor: active ? 'transparent' : pressed ? colors.surface2 : colors.surface,
               })}
             >
-              <Txt variant="caption" color={active ? alpha('#FFFFFF', 0.85) : colors.muted}>{DAYS_SHORT[d.getDay()]}</Txt>
-              <Txt variant="title" num color={active ? '#fff' : isToday ? accent : colors.text}>{d.getDate()}</Txt>
+              <Txt variant="caption" color={active ? alpha(textOn(accent), 0.85) : colors.muted}>{DAYS_SHORT[d.getDay()]}</Txt>
+              <Txt variant="title" num color={active ? textOn(accent) : isToday ? accent : colors.text}>{d.getDate()}</Txt>
               <View style={{ height: 4, flexDirection: 'row', gap: 3 }}>
                 {Array.from({ length: Math.min(n, 3) }).map((_, k) => (
-                  <View key={k} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: active ? '#fff' : accent }} />
+                  <View key={k} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: active ? textOn(accent) : accent }} />
                 ))}
               </View>
             </Pressable>

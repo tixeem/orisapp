@@ -7,8 +7,8 @@ import type { Grade, GradesData } from '../api/types';
 import { Ring } from '../components/charts';
 import { Icon } from '../components/Icon';
 
-import { animateLayout, FadeIn, PressScale, useAnimatedNumber } from '../components/motion';
-import { Button, Card, Divider, ErrorBox, IconButton, SectionTitle, SkeletonList, Txt } from '../components/ui';
+import { animateLayout, FadeIn, PressScale } from '../components/motion';
+import { Button, Card, Divider, ErrorBox, IconButton, SectionTitle, SkeletonList, Txt, CountUp, Fill } from '../components/ui';
 import { useLoader } from '../hooks/useLoader';
 import { getGrades } from '../store/cache';
 import { useSession } from '../store/session';
@@ -64,7 +64,6 @@ export default function Simulateur() {
     [data, period, sims, draft],
   );
 
-  const shown = useAnimatedNumber(sim?.general ?? null, 250);
   const delta = sim?.general != null && base?.general != null ? sim.general - base.general : 0;
   const needed = useMemo(
     () => (data && period && chosen ? neededFor(data, period, sims, chosen.code, objectif, c) : null),
@@ -117,7 +116,7 @@ export default function Simulateur() {
                   <View style={{ flex: 1 }}>
                     <Txt variant="overline" muted>Moyenne simulée</Txt>
                     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 }}>
-                      <Txt variant="display" num>{formatAvg(shown ?? sim?.general)}</Txt>
+                      <CountUp variant="display" value={sim?.general ?? null} format={formatAvg} duration={320} />
                       <Txt variant="headline" muted>/20</Txt>
                     </View>
                     <Txt variant="callout" muted style={{ marginTop: 2 }}>
@@ -156,8 +155,9 @@ export default function Simulateur() {
                   <PressScale
                     key={sub.code}
                     onPress={() => { animateLayout(180); setCode(sub.code); }}
-                    style={[s.subject, on && { backgroundColor: accent, borderColor: accent }]}
+                    style={s.subject}
                   >
+                    <Fill on={on} color={accent} />
                     <Txt variant="callout" weight="600" color={on ? textOn(accent) : colors.text} numberOfLines={1}>{sub.name}</Txt>
                     <Txt variant="caption" num color={on ? alpha(textOn(accent), 0.75) : gradeColor(sub.average)}>
                       {formatAvg(sub.average)}
@@ -246,7 +246,7 @@ const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 8, gap: 8 },
   subject: {
     paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.md, backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.surface, maxWidth: 200,
+    maxWidth: 200, overflow: 'hidden',
   },
   sliderHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   hint: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md },

@@ -73,7 +73,7 @@ export default function AccueilReglages() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={[s.top, { paddingTop: insets.top + 8 }]}>
         <View style={{ width: 60 }} />
         <T size={17} weight="600" style={{ flex: 1, textAlign: 'center' }}>Modifier l&apos;accueil</T>
@@ -129,7 +129,7 @@ export default function AccueilReglages() {
                 return (
                   <PressScale key={sec.id} onPress={() => show(sec.id)} haptic={false} scaleTo={0.98}>
                     <View style={[s.row, i > 0 && s.rowBorder]}>
-                      <View style={[s.roundBtn, { backgroundColor: '#30D158' }]}>
+                      <View style={[s.roundBtn, { backgroundColor: colors.good }]}>
                         <Icon name="plus" size={13} color="#fff" />
                       </View>
                       <View style={[s.icon, { backgroundColor: 'rgba(255,255,255,0.08)' }]}>
@@ -271,14 +271,14 @@ function DragRow({ sec, index, count, drag, setDrag, setLock, onDrop, onRemove, 
         {...rowPan.panHandlers}
         style={[
           s.row,
-          { backgroundColor: '#1C1C1E', borderRadius: 12 },
-          dragging && { backgroundColor: '#2C2C2E' },
+          { backgroundColor: colors.surface, borderRadius: 12 },
+          dragging && { backgroundColor: colors.surface2 },
           { shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, shadowOpacity: dragging ? 0.5 : 0 },
         ]}
       >
         {index > 0 && !dragging ? <View style={s.rowLine} /> : null}
         <PressScale onPress={onRemove} disabled={!canRemove} haptic={false} scaleTo={0.85} hitSlop={6}>
-          <View style={[s.roundBtn, { backgroundColor: canRemove ? '#FF453A' : '#48484A' }]}>
+          <View style={[s.roundBtn, { backgroundColor: canRemove ? colors.bad : colors.surface3 }]}>
             <View style={{ width: 10, height: 2.4, borderRadius: 1.2, backgroundColor: '#fff' }} />
           </View>
         </PressScale>
@@ -354,7 +354,7 @@ function Preview({ shown, accent, name }: { shown: Section[]; accent: string; na
           );
         })}
       </View>
-      <LinearGradient colors={['rgba(0,0,0,0)', '#000']} style={s.previewFade} pointerEvents="none" />
+      <LinearGradient colors={[alpha(colors.bg, 0), colors.bg]} style={s.previewFade} pointerEvents="none" />
     </View>
   );
 }
@@ -364,7 +364,7 @@ const s = StyleSheet.create({
   done: { width: 60, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   preview: {
     alignSelf: 'center', width: 190, height: 250, borderRadius: 26, overflow: 'hidden', padding: 12, paddingTop: 16,
-    borderWidth: 3, borderColor: '#2C2C2E', backgroundColor: '#000',
+    borderWidth: 3, borderColor: colors.surface2, backgroundColor: colors.bg,
   },
   previewFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 40 },
   mini: {
@@ -372,7 +372,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 6, paddingTop: 6,
   },
   groupHead: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24, marginBottom: 8, marginHorizontal: 6 },
-  card: { backgroundColor: '#1C1C1E', borderRadius: 14 },
+  card: { backgroundColor: colors.surface, borderRadius: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, height: ROW },
   rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.12)' },
   rowLine: { position: 'absolute', top: 0, left: 98, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.12)' },
@@ -380,5 +380,5 @@ const s = StyleSheet.create({
   icon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   handle: { width: 64, height: ROW, alignItems: 'center', justifyContent: 'center', marginRight: -14 },
   tipRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, marginHorizontal: 8 },
-  reset: { marginTop: 28, height: 50, borderRadius: 14, backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center' },
+  reset: { marginTop: 28, height: 50, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 });

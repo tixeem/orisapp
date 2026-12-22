@@ -12,7 +12,7 @@ import { computeAverages, noteNeeded } from '../../utils/averages';
 import { parseYmd, shortDate } from '../../utils/date';
 import { formatAvg, parseFrNumber } from '../../utils/text';
 import { Input } from '../../components/KeyboardDone';
-import { animateLayout } from '../../components/motion';
+import { animateLayout, FadeIn } from '../../components/motion';
 
 export default function Matiere() {
   const { code, period } = useLocalSearchParams<{ code: string; period: string }>();
@@ -53,6 +53,7 @@ export default function Matiere() {
       <Stack.Screen options={{ title: subject?.name ?? '' }} />
       {loading ? <SkeletonList count={5} /> : error ? <ErrorBox message={error} onRetry={reload} /> : subject ? (
         <>
+          <FadeIn>
           <Card style={{ padding: 20 }}>
             <Txt variant="title">{subject.name}</Txt>
             {subject.teacher ? <Txt variant="callout" muted>{subject.teacher}</Txt> : null}
@@ -64,7 +65,9 @@ export default function Matiere() {
               <Stat label="Coefficient" value={formatAvg(subject.coef, subject.coef % 1 ? 1 : 0)} />
             </View>
           </Card>
+          </FadeIn>
 
+          <FadeIn delay={70}>
           <SectionTitle>Simulateur</SectionTitle>
           <Card style={{ gap: 14 }}>
             <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -97,7 +100,9 @@ export default function Matiere() {
               </View>
             ) : null}
           </Card>
+          </FadeIn>
 
+          <FadeIn delay={140}>
           <SectionTitle right={<Txt variant="caption" muted>{subject.grades.length} note{subject.grades.length > 1 ? 's' : ''}</Txt>}>
             Notes
           </SectionTitle>
@@ -132,6 +137,7 @@ export default function Matiere() {
               );
             })}
           </Card>
+          </FadeIn>
         </>
       ) : <ErrorBox message="Matière introuvable." />}
     </Screen>

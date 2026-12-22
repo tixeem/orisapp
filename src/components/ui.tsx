@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alpha, colors, textOn, hashColor, initials, radius, type, TypeName } from '../theme';
 import { useSession } from '../store/session';
 import { Icon, IconName } from './Icon';
-import { FadeIn, PressScale, useTabEnter } from './motion';
+import { ease, FadeIn, PressScale, spring, useAnimatedNumber, useTabEnter } from './motion';
+import { BlurView } from 'expo-blur';
 import { KeyboardBar } from './KeyboardDone';
 import { useFocusEffect } from 'expo-router';
 
@@ -42,11 +43,24 @@ export function Txt({ children, style, variant = 'body', color, muted, num, numb
   );
 }
 
+/**
+ * Nombre qui défile jusqu'à sa valeur. Isolé dans son composant : pendant
+ * l'animation, seul ce texte est redessiné, pas tout l'écran.
+ */
+export function CountUp({ value, format, duration = 900, ...txt }: {
+  value: number | null | undefined; format: (v: number | null | undefined) => string; duration?: number;
+} & Omit<React.ComponentProps<typeof Txt>, 'children'>) {
+  const v = useAnimatedNumber(value, duration);
+  return <Txt num {...txt}>{format(v ?? value)}</Txt>;
+}
+
 /* ---------- Mise en page ---------- */
 
 export function Screen({
-  title, subtitle, right, children, refreshing, onRefresh, header = true, onBack,
+  title, subtitle, right, children, refreshing, onRefresh, header = true, onBack, compactTitle,
 }: {
+  /** Titre de la barre réduite, si l'écran n'a pas de grand titre. */
+  compactTitle?: string;
   /** Affiche un bouton retour au-dessus du titre. */
   onBack?: () => void;
   title?: string;
@@ -64,6 +78,12 @@ export function Screen({
   useFocusEffect(enter.run);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const offsetY = useRef(0);
+  const [y] = useState(() => new Animated.Value(0));
+  const [onScroll] = useState(() => Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
+    useNativeDriver: true,
+    listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => { offsetY.current = e.nativeEvent.contentOffset.y; },
+  }));
+  const barTitle = header ? compactTitle ?? title : undefined;
   const dragging = useRef(false);
   const [pulling, setPulling] = useState(false);
   void refreshing;
@@ -95,10 +115,10 @@ export function Screen({
 
   return (
     <Animated.View style={[styles.screen, { paddingTop: header ? insets.top : 0 }, enter.style]}>
-    <ScrollView
+    <Animated.ScrollView
       ref={scrollRef}
-      onScroll={(e) => { offsetY.current = e.nativeEvent.contentOffset.y; }}
-      scrollEventThrottle={32}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
       onScrollBeginDrag={() => { dragging.current = true; }}
       onScrollEndDrag={() => { dragging.current = false; if (!pulling) settle(); }}
       style={styles.screen}
@@ -123,14 +143,37 @@ export function Screen({
       {title ? (
         <FadeIn style={styles.header} distance={8}>
           <View style={{ flex: 1 }}>
-            <Txt variant="largeTitle">{title}</Txt>
+            {/* Le grand titre s'étire un peu quand on tire l'écran vers le bas. */}
+            <Animated.View
+              style={{
+                transformOrigin: 'left bottom',
+                transform: [{ scale: y.interpolate({ inputRange: [-120, 0], outputRange: [1.1, 1], extrapolate: 'clamp' }) }],
+              }}
+            >
+              <Txt variant="largeTitle">{title}</Txt>
+            </Animated.View>
             {subtitle ? <Txt variant="callout" muted style={{ marginTop: 2 }}>{subtitle}</Txt> : null}
           </View>
           {right}
         </FadeIn>
       ) : null}
       {children}
-    </ScrollView>
+    </Animated.ScrollView>
+    {barTitle ? (
+      // Barre réduite : apparaît quand le grand titre passe sous le haut de l'écran.
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.compact, {
+          height: insets.top + 44, paddingTop: insets.top,
+          opacity: y.interpolate({ inputRange: [26, 54], outputRange: [0, 1], extrapolate: 'clamp' }),
+        }]}
+      >
+        {Platform.OS === 'ios' ? <BlurView tint="systemChromeMaterialDark" intensity={90} style={StyleSheet.absoluteFill} /> : null}
+        <Animated.View style={{ transform: [{ translateY: y.interpolate({ inputRange: [26, 60], outputRange: [8, 0], extrapolate: 'clamp' }) }] }}>
+          <Txt variant="headline" numberOfLines={1}>{barTitle}</Txt>
+        </Animated.View>
+      </Animated.View>
+    ) : null}
     <KeyboardBar />
     </Animated.View>
   );
@@ -219,7 +262,7 @@ export function Segmented<T extends string>({ options, value, onChange }: {
   const index = Math.max(0, options.findIndex((o) => o.value === value));
   const x = useRef(new Animated.Value(index)).current;
   useEffect(() => {
-    Animated.spring(x, { toValue: index, useNativeDriver: true, speed: 18, bounciness: 4 }).start();
+    Animated.spring(x, { toValue: index, ...spring.snappy }).start();
   }, [index, x]);
   const segW = width / options.length;
   return (
@@ -243,6 +286,15 @@ export function Segmented<T extends string>({ options, value, onChange }: {
   );
 }
 
+/** Fond coloré qui apparaît en fondu derrière un élément sélectionné. */
+export function Fill({ on, color }: { on: boolean; color: string }) {
+  const [v] = useState(() => new Animated.Value(on ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(v, { toValue: on ? 1 : 0, duration: 220, easing: ease.out, useNativeDriver: true }).start();
+  }, [on, v]);
+  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: v }]} />;
+}
+
 /** Puces défilantes (périodes…). */
 export function Chips<T extends string>({ options, value, onChange }: {
   options: { value: T; label: string }[]; value: T; onChange: (v: T) => void;
@@ -254,11 +306,8 @@ export function Chips<T extends string>({ options, value, onChange }: {
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <PressScale
-            key={o.value}
-            onPress={() => onChange(o.value)}
-            style={[styles.chip, active && { backgroundColor: accent, borderColor: accent }]}
-          >
+          <PressScale key={o.value} onPress={() => onChange(o.value)} style={styles.chip}>
+            <Fill on={active} color={accent} />
             <Txt variant="callout" weight="600" color={active ? textOn(accent) : colors.muted}>{o.label}</Txt>
           </PressScale>
         );
@@ -369,6 +418,11 @@ export function Empty({ icon, title, text }: { icon: IconName; title: string; te
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, gap: 12 },
+  compact: {
+    position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+    backgroundColor: Platform.OS === 'ios' ? alpha(colors.bg, 0.5) : alpha(colors.bg, 0.96),
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderStrong,
+  },
   card: {
     backgroundColor: colors.surface, borderRadius: radius.lg, overflow: 'hidden',
   },
@@ -382,8 +436,7 @@ export const styles = StyleSheet.create({
   segment: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 7 },
   segmentThumb: { position: 'absolute', top: 2, bottom: 2, left: 2, borderRadius: 7, backgroundColor: colors.surface3 },
   chip: {
-    paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.surface,
+    paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surface, overflow: 'hidden',
   },
   iconBtn: {
     width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center',

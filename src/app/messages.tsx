@@ -8,7 +8,7 @@ import { useSession } from '../store/session';
 import { colors, radius, textOn } from '../theme';
 import { MONTHS_SHORT, parseYmd, sameDay } from '../utils/date';
 import { Input } from '../components/KeyboardDone';
-import { animateLayout } from '../components/motion';
+import { animateLayout, FadeIn } from '../components/motion';
 
 type Filter = 'tous' | 'nonlus' | 'envoyes';
 
@@ -87,6 +87,7 @@ export default function Messages() {
         ) : list.length === 0 ? (
           <Empty icon="mail" title={q ? 'Aucun résultat' : isSent ? 'Aucun message envoyé' : 'Aucun message'} text={q ? 'Essaie avec un autre mot.' : undefined} />
         ) : (
+          <FadeIn key={filter}>
           <Card padded={false}>
             {list.map((m, i) => (
               <View key={m.id}>
@@ -110,6 +111,7 @@ export default function Messages() {
               </View>
             ))}
           </Card>
+          </FadeIn>
         )}
       </View>
     </Screen>

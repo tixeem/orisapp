@@ -56,7 +56,7 @@ export default function Reglages() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
+    <View style={{ flex: 1, backgroundColor: '#080D18' }}>
       <View style={[s.top, { paddingTop: insets.top + 8 }]}>
         <View style={{ width: 60 }} />
         <T size={17} weight="600" style={{ flex: 1, textAlign: 'center' }}>Modifier l&apos;accueil</T>
@@ -111,7 +111,7 @@ export default function Reglages() {
                 return (
                   <PressScale key={sec.id} onPress={() => show(sec.id)} haptic={false} scaleTo={0.98}>
                     <View style={[s.row, i > 0 && s.rowBorder]}>
-                      <View style={[s.roundBtn, { backgroundColor: '#30D158' }]}>
+                      <View style={[s.roundBtn, { backgroundColor: '#3DD68C' }]}>
                         <UiIcon name="plus" size={14} />
                       </View>
                       <View style={[s.icon, { backgroundColor: 'rgba(255,255,255,0.08)' }]}>
@@ -252,14 +252,14 @@ function DragRow({ sec, index, count, drag, setDrag, setLock, onDrop, onRemove, 
         {...rowPan.panHandlers}
         style={[
           s.row,
-          { backgroundColor: '#1C1C1E', borderRadius: 12 },
-          dragging && { backgroundColor: '#2C2C2E' },
+          { backgroundColor: '#151C2B', borderRadius: 12 },
+          dragging && { backgroundColor: '#212A3C' },
           { shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, shadowOpacity: dragging ? 0.5 : 0 },
         ]}
       >
         {index > 0 && !dragging ? <View style={s.rowLine} /> : null}
         <PressScale onPress={onRemove} disabled={!canRemove} haptic={false} scaleTo={0.85} hitSlop={6}>
-          <View style={[s.roundBtn, { backgroundColor: canRemove ? '#FF453A' : '#48484A' }]}>
+          <View style={[s.roundBtn, { backgroundColor: canRemove ? '#FF6161' : '#333B4B' }]}>
             <View style={{ width: 10, height: 2.4, borderRadius: 1.2, backgroundColor: '#fff' }} />
           </View>
         </PressScale>
@@ -323,7 +323,7 @@ function Preview({ shown }: { shown: Section[] }) {
   }
   return (
     <View style={s.preview}>
-      <LinearGradient colors={['#1E6FD0', '#4F9BE3', '#86C3F0']} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['#1A5FBF', '#3C87D6', '#79B4E6']} style={StyleSheet.absoluteFill} />
       <View style={{ alignItems: 'center', marginBottom: 10 }}>
         <T size={11} weight="600">Ma ville</T>
         <T size={30} weight="200" style={{ lineHeight: 34 }}>18°</T>
@@ -344,7 +344,7 @@ function Preview({ shown }: { shown: Section[] }) {
           </View>
         ))}
       </View>
-      <LinearGradient colors={['rgba(134,195,240,0)', '#86C3F0']} style={s.previewFade} pointerEvents="none" />
+      <LinearGradient colors={['rgba(121,180,230,0)', '#79B4E6']} style={s.previewFade} pointerEvents="none" />
     </View>
   );
 }
@@ -354,7 +354,7 @@ const s = StyleSheet.create({
   done: { width: 60, height: 32, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   preview: {
     alignSelf: 'center', width: 190, height: 250, borderRadius: 26, overflow: 'hidden', padding: 12, paddingTop: 16,
-    borderWidth: 3, borderColor: '#2C2C2E',
+    borderWidth: 3, borderColor: '#212A3C',
   },
   previewFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 40 },
   mini: {
@@ -362,7 +362,7 @@ const s = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.3)', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6,
   },
   groupHead: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24, marginBottom: 8, marginHorizontal: 6 },
-  card: { backgroundColor: '#1C1C1E', borderRadius: 14 },
+  card: { backgroundColor: '#151C2B', borderRadius: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, height: ROW },
   rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.12)' },
   rowLine: { position: 'absolute', top: 0, left: 98, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.12)' },
@@ -370,5 +370,5 @@ const s = StyleSheet.create({
   icon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   handle: { width: 64, height: ROW, alignItems: 'center', justifyContent: 'center', marginRight: -14 },
   tipRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, marginHorizontal: 8 },
-  reset: { marginTop: 28, height: 50, borderRadius: 14, backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center' },
+  reset: { marginTop: 28, height: 50, borderRadius: 14, backgroundColor: '#151C2B', alignItems: 'center', justifyContent: 'center' },
 });

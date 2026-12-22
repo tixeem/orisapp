@@ -19,7 +19,7 @@ export default function RootLayout() {
             headerShadowVisible: false,
             // Retour en glissant depuis n'importe où sur l'écran, comme dans les apps Apple.
             fullScreenGestureEnabled: true,
-            animationDuration: 320,
+            animationDuration: 350,
           }}
         >
           <Stack.Screen name="index" options={{ animation: 'fade' }} />

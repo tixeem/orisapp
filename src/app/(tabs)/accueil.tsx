@@ -4,8 +4,8 @@ import { Pressable, View } from 'react-native';
 import { Ring } from '../../components/charts';
 import { GradeMask } from '../../components/GradeMask';
 import { Icon, IconName } from '../../components/Icon';
-import { FadeIn, goToTab, useAnimatedNumber } from '../../components/motion';
-import { Avatar, Card, Divider, Empty, Skeleton, Screen, SectionTitle, Txt } from '../../components/ui';
+import { FadeIn, goToTab } from '../../components/motion';
+import { Avatar, Card, CountUp, Divider, Empty, Skeleton, Screen, SectionTitle, Txt } from '../../components/ui';
 import { useLoader } from '../../hooks/useLoader';
 import { getGrades } from '../../store/cache';
 import { normalizeHome } from '../../store/home';
@@ -51,12 +51,11 @@ export default function Accueil() {
   const pending = (data?.homework ?? []).filter((h) => !h.done && h.dueDate >= ymd(today));
   const tests = pending.filter((h) => h.isTest);
   const unread = (data?.messages ?? []).filter((m) => !m.read).length;
-  const animatedAvg = useAnimatedNumber(loading ? null : avg?.general ?? null);
   const sections = normalizeHome(profile?.home).filter((x) => x.on);
   const lastGrades = [...(data?.grades?.grades ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refresh}>
+    <Screen compactTitle="Accueil" refreshing={refreshing} onRefresh={refresh}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 22 }}>
         <View style={{ flex: 1 }}>
           <Txt variant="callout" muted>{longDate(today)}</Txt>
@@ -83,7 +82,7 @@ export default function Accueil() {
           case 'moyenne':
             return (
               <View key="moyenne" style={{ marginTop: gapTop }}>
-      <FadeIn delay={40}>
+      <FadeIn delay={idx * 60}>
       <GradeMask>
       <Card onPress={() => goToTab('notes')} style={{ padding: 20 }}>
         {loading ? (
@@ -98,7 +97,7 @@ export default function Accueil() {
               <Txt variant="overline" muted numberOfLines={1}>Moyenne générale</Txt>
               {periodName ? <Txt variant="caption" muted style={{ fontWeight: '400' }}>{periodName}</Txt> : null}
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 }}>
-                <Txt variant="display" num>{formatAvg(animatedAvg ?? avg?.general)}</Txt>
+                <CountUp variant="display" value={avg?.general ?? null} format={formatAvg} />
                 <Txt variant="headline" muted>/20</Txt>
               </View>
               {diffClass != null ? (
@@ -132,7 +131,7 @@ export default function Accueil() {
           case 'raccourcis':
             return (
               <View key="raccourcis" style={{ marginTop: gapTop }}>
-      <FadeIn delay={110}>
+      <FadeIn delay={idx * 60}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Stat icon="book" label="Devoirs" value={loading ? null : pending.length} hint={tests.length ? `${tests.length} contrôle${tests.length > 1 ? 's' : ''}` : 'à rendre'} onPress={() => goToTab('devoirs')} />
         <Stat icon="mail" label="Messages" value={loading ? null : unread} hint={unread > 1 ? 'non lus' : 'non lu'} onPress={() => router.push('/messages')} />
@@ -143,7 +142,7 @@ export default function Accueil() {
           case 'travail':
             return (
               <View key="travail" style={{ marginTop: gapTop }}>
-                <FadeIn delay={140}>
+                <FadeIn delay={idx * 60}>
                   <WorkCard studentId={student?.id} accent={accent} />
                 </FadeIn>
               </View>
@@ -151,13 +150,13 @@ export default function Accueil() {
           case 'fiches':
             return (
               <View key="fiches" style={{ marginTop: gapTop }}>
-      <FadeIn delay={170}>
+      <FadeIn delay={idx * 60}>
         <Card onPress={() => goToTab('cours')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <Icon name="cards" size={22} color={accent} />
           <View style={{ flex: 1 }}>
             <Txt variant="headline">Fiches de révision</Txt>
             <Txt variant="callout" muted numberOfLines={1}>
-              {tests.length ? `Contrôle de ${tests[0].subject} à préparer` : 'Photo, PDF ou texte de ton cours'}
+              {tests.length ? `À préparer : ${tests[0].subject}` : 'Photo, PDF ou texte de ton cours'}
             </Txt>
           </View>
           <Icon name="chevronRight" size={16} color={colors.faint} />
@@ -170,7 +169,7 @@ export default function Accueil() {
               <React.Fragment key="cours">
       <SectionTitle>{nextDay ? `Prochains cours · ${relativeDay(parseYmd(nextDay))}` : 'Prochains cours'}</SectionTitle>
       {loading ? <Card><Skeleton height={80} /></Card> : dayLessons.length ? (
-        <FadeIn delay={230}>
+        <FadeIn delay={idx * 40}>
         <Card padded={false} onPress={() => goToTab('planning')}>
           {dayLessons.map((l, i) => (
             <View key={l.id}>
@@ -201,7 +200,7 @@ export default function Accueil() {
       {!loading && lastGrades.length ? (
         <>
           <SectionTitle>Dernières notes</SectionTitle>
-          <FadeIn delay={290}>
+          <FadeIn delay={idx * 40}>
           <GradeMask>
           <Card padded={false} onPress={() => goToTab('notes')}>
             {lastGrades.map((g, i) => {
@@ -245,7 +244,6 @@ function Stat({ icon, label, value, hint, onPress }: {
   icon: IconName; label: string; value: number | null; hint: string; onPress: () => void;
 }) {
   const { accent } = useSession();
-  const shown = useAnimatedNumber(value, 700);
   return (
     <Card onPress={onPress} style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
@@ -254,7 +252,7 @@ function Stat({ icon, label, value, hint, onPress }: {
       </View>
       {value == null ? <Skeleton width={40} height={28} style={{ marginTop: 12 }} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10 }}>
-          <Txt variant="largeTitle" num>{Math.round(shown ?? value)}</Txt>
+          <CountUp variant="largeTitle" value={value} duration={700} format={(v) => String(Math.round(v ?? 0))} />
           <Txt variant="callout" muted>{hint}</Txt>
         </View>
       )}
@@ -296,7 +294,7 @@ function WorkCard({ studentId, accent }: { studentId?: number; accent: string })
         <Txt variant="callout" muted numberOfLines={1}>
           {active
             ? session!.pausedLeft != null ? 'Session en pause' : 'Session en cours'
-            : today > 0 ? `${formatMinutes(today)} aujourd'hui` : 'Choisis un temps et concentre-toi'}
+            : today > 0 ? `${formatMinutes(today)} aujourd'hui` : 'Lance un minuteur'}
         </Txt>
       </View>
       {active ? (

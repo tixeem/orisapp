@@ -9,7 +9,7 @@ export default function Root() {
     <SafeAreaProvider>
       <PlacesProvider>
         <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' }, animationDuration: 320 }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#080D18' }, animationDuration: 350 }}>
           <Stack.Screen name="index" options={{ animation: 'fade' }} />
           <Stack.Screen name="reglages" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom', gestureEnabled: false }} />
           <Stack.Screen name="villes" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />

@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { useSession } from '../store/session';
-import { colors, radius } from '../theme';
+import { alpha, colors, radius } from '../theme';
 import { Icon } from './Icon';
 import { Txt } from './ui';
 
@@ -63,7 +63,7 @@ export function GradeMask({ children, style, top }: {
 
 const styles = StyleSheet.create({
   wrap: { borderRadius: radius.lg, overflow: 'hidden' },
-  veil: { backgroundColor: 'rgba(28,28,30,0.55)' },
+  veil: { backgroundColor: alpha(colors.surface, 0.55) },
   label: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   pill: {
     flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8,

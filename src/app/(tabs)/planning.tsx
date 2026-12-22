@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Icon } from '../../components/Icon';
-import { Pulse, Slide, SwipeArea } from '../../components/motion';
+import { FadeIn, Pulse, Slide, SwipeArea } from '../../components/motion';
 import { Badge, Card, Empty, ErrorBox, Screen, SkeletonList, Txt } from '../../components/ui';
 import { WeekBar } from '../../components/WeekBar';
 import { useLoader } from '../../hooks/useLoader';
@@ -66,11 +66,11 @@ export default function Planning() {
         {loading ? <SkeletonList count={4} /> : error ? <ErrorBox message={error} onRetry={reload} /> : lessons.length === 0 ? (
           <Empty icon="calendar" title="Aucun cours" text="Pas de cours prévu ce jour-là." />
         ) : (
-          lessons.map((l) => {
+          lessons.map((l, i) => {
             const live = !l.cancelled && parseYmd(l.start) <= now && parseYmd(l.end) > now;
             const holiday = !l.subject || /cong/i.test(l.label);
             return (
-              <View key={l.id} style={{ flexDirection: 'row', gap: 12 }}>
+              <FadeIn key={l.id} delay={i * 40} style={{ flexDirection: 'row', gap: 12 }}>
                 <View style={{ width: 44, paddingTop: 14, alignItems: 'flex-end' }}>
                   <Txt variant="callout" weight="600" num>{hm(parseYmd(l.start))}</Txt>
                   <Txt variant="caption" muted num>{hm(parseYmd(l.end))}</Txt>
@@ -98,7 +98,7 @@ export default function Planning() {
                     ) : null}
                   </View>
                 </Card>
-              </View>
+              </FadeIn>
             );
           })
         )}

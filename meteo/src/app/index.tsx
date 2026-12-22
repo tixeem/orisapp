@@ -3,11 +3,11 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { Animated, FlatList, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { kindOf, Place } from '../api/meteo';
+import { Place } from '../api/meteo';
 import { CityView, T } from '../components/CityView';
 import { Logo, SunSpinner } from '../components/Logo';
 import { FadeIn, Pop, PressScale } from '../components/motion';
-import { Sky, skyColors } from '../components/Sky';
+import { defaultSky, Sky, SkyActive, skyColors, skyOf } from '../components/Sky';
 import { UiIcon } from '../components/WeatherIcon';
 import { useForecast, usePlaces } from '../store/places';
 
@@ -17,6 +17,8 @@ export default function Home() {
   const { ready, places, gps, gpsStatus, locate, focus, setFocus } = usePlaces();
   const list = useRef<FlatList<Place>>(null);
   const [page, setPage] = useState(0);
+  const [scrollX] = useState(() => new Animated.Value(0));
+  const [onScroll] = useState(() => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true }));
   const pages: Place[] = gps ? [gps, ...places] : places;
 
   // Retour de la liste des villes : on saute à la ville choisie.
@@ -33,7 +35,7 @@ export default function Home() {
   if (!ready || (gpsStatus === 'loading' && !pages.length)) {
     return (
       <View style={s.center}>
-        <Sky kind="clear" isDay />
+        <Sky {...defaultSky()} />
         <Pop><SunSpinner size={72} /></Pop>
       </View>
     );
@@ -42,7 +44,7 @@ export default function Home() {
   if (!pages.length) {
     return (
       <View style={s.center}>
-        <Sky kind="partly" isDay />
+        <Sky {...defaultSky()} />
         <FadeIn style={{ alignItems: 'center', paddingHorizontal: 32 }}>
           <Logo size={92} />
           <T size={30} weight="700" style={{ marginTop: 22 }}>Azur</T>
@@ -67,9 +69,11 @@ export default function Home() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <FlatList
+    <View style={{ flex: 1, backgroundColor: '#080D18' }}>
+      <Animated.FlatList
         ref={list}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         data={pages}
         keyExtractor={(p) => p.id}
         horizontal
@@ -77,9 +81,12 @@ export default function Home() {
         showsHorizontalScrollIndicator={false}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <View style={{ width, height }}>
-            <CityPage place={item} gps={item.id === 'gps'} />
+            {/* Seule la page affichée et ses voisines animent leur ciel. */}
+            <SkyActive.Provider value={Math.abs(index - page) <= 1}>
+              <CityPage place={item} gps={item.id === 'gps'} />
+            </SkyActive.Provider>
           </View>
         )}
       />
@@ -91,7 +98,7 @@ export default function Home() {
         <View style={{ width: 44 }} />
         <View style={s.dots}>
           {pages.map((p, i) => (
-            <Dot key={p.id} on={i === page} gps={p.id === 'gps'} />
+            <Dot key={p.id} x={scrollX} i={i} width={width} gps={p.id === 'gps'} />
           ))}
         </View>
         <PressScale onPress={() => router.push('/villes')} style={s.listBtn} hitSlop={8}>
@@ -102,11 +109,9 @@ export default function Home() {
   );
 }
 
-function Dot({ on, gps }: { on: boolean; gps: boolean }) {
-  const [v] = useState(() => new Animated.Value(on ? 1 : 0));
-  React.useEffect(() => {
-    Animated.spring(v, { toValue: on ? 1 : 0, useNativeDriver: true, speed: 20, bounciness: 8 }).start();
-  }, [on, v]);
+/** Point de page : il s'allume au rythme du doigt, pas une fois le geste fini. */
+function Dot({ x, i, width, gps }: { x: Animated.Value; i: number; width: number; gps: boolean }) {
+  const v = x.interpolate({ inputRange: [(i - 1) * width, i * width, (i + 1) * width], outputRange: [0, 1, 0], extrapolate: 'clamp' });
   const style = {
     opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
     transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.15] }) }],
@@ -120,36 +125,37 @@ function Dot({ on, gps }: { on: boolean; gps: boolean }) {
 
 function CityPage({ place, gps }: { place: Place; gps: boolean }) {
   const { data, error, refreshing, refresh } = useForecast(place.id, place.lat, place.lon);
-  if (!data) {
-    return (
-      <View style={s.center}>
-        <Sky kind="partly" isDay />
-        {error ? (
-          <FadeIn style={{ alignItems: 'center', paddingHorizontal: 32 }}>
-            <T size={22} weight="600">{place.name}</T>
-            <T size={15} color="rgba(255,255,255,0.8)" style={{ textAlign: 'center', marginTop: 8 }}>
-              Impossible de charger la météo. Vérifie ta connexion.
-            </T>
-            <PressScale onPress={refresh} style={[s.btn, { backgroundColor: 'rgba(255,255,255,0.18)', marginTop: 20, paddingHorizontal: 22 }]}>
-              <T size={16} weight="600">Réessayer</T>
-            </PressScale>
-          </FadeIn>
-        ) : (
-          <Pop><SunSpinner size={64} /></Pop>
-        )}
-      </View>
-    );
-  }
+  const sky = data ? skyOf(data) : defaultSky();
+  // Le ciel reste monté : il passe en fondu de l'attente au vrai temps.
   return (
     <View style={{ flex: 1 }}>
-      <Sky kind={kindOf(data.current.code)} isDay={data.current.isDay} />
-      <CityView name={place.name} gps={gps} f={data} refreshing={refreshing} onRefresh={refresh} error={error} topColor={skyColors(kindOf(data.current.code), data.current.isDay)[0]} />
+      <Sky {...sky} />
+      {data ? (
+        <CityView name={place.name} gps={gps} f={data} refreshing={refreshing} onRefresh={refresh} error={error} topColor={skyColors(sky)[0]} />
+      ) : (
+        <View style={s.wait}>
+          {error ? (
+            <FadeIn style={{ alignItems: 'center', paddingHorizontal: 32 }}>
+              <T size={22} weight="600">{place.name}</T>
+              <T size={15} color="rgba(255,255,255,0.8)" style={{ textAlign: 'center', marginTop: 8 }}>
+                Impossible de charger la météo. Vérifie ta connexion.
+              </T>
+              <PressScale onPress={refresh} style={[s.btn, { backgroundColor: 'rgba(255,255,255,0.18)', marginTop: 20, paddingHorizontal: 22 }]}>
+                <T size={16} weight="600">Réessayer</T>
+              </PressScale>
+            </FadeIn>
+          ) : (
+            <Pop><SunSpinner size={64} /></Pop>
+          )}
+        </View>
+      )}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#080D18' },
+  wait: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   btn: { height: 52, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   bar: {
     position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center',

@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import type { Homework } from '../../api/types';
-import { animateLayout, Check, Slide, SwipeArea } from '../../components/motion';
+import { animateLayout, Check, Dim, FadeIn, Slide, SwipeArea } from '../../components/motion';
 import { Badge, Card, Divider, Empty, ErrorBox, Screen, Segmented, SectionTitle, SkeletonList, Txt } from '../../components/ui';
 import { WeekBar } from '../../components/WeekBar';
 import { useLoader } from '../../hooks/useLoader';
@@ -39,8 +39,12 @@ export default function Devoirs() {
   const tests = inWeek.filter((h) => h.isTest).length;
 
   async function toggle(h: Homework) {
-    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const next = !h.done;
+    if (Platform.OS !== 'web') {
+      if (next) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      else Haptics.selectionAsync().catch(() => {});
+    }
+    if (filter === 'afaire') animateLayout(300);
     setData((d) => d?.map((x) => (x.id === h.id ? { ...x, done: next } : x)) ?? d);
     try {
       setToggleError(null);
@@ -85,8 +89,8 @@ export default function Devoirs() {
             />
           </View>
         ) : (
-          [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, items]) => (
-            <View key={date}>
+          [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, items], di) => (
+            <FadeIn key={date} delay={di * 60}>
               <SectionTitle right={<Txt variant="caption" muted>{shortDate(parseYmd(date))}</Txt>}>
                 {`Pour ${relativeDay(parseYmd(date)).toLowerCase().replace(/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche).*/, '$1')}`}
               </SectionTitle>
@@ -101,7 +105,7 @@ export default function Devoirs() {
                       <Pressable onPress={() => toggle(h)} hitSlop={12} style={{ marginTop: 1 }}>
                         <Check checked={h.done} color={colors.good} />
                       </Pressable>
-                      <View style={{ flex: 1, gap: 4, opacity: h.done ? 0.5 : 1 }}>
+                      <Dim on={h.done} style={{ flex: 1, gap: 4 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           <Txt variant="headline" style={{ flexShrink: 1, textDecorationLine: h.done ? 'line-through' : 'none' }}>{h.subject}</Txt>
                           {h.isTest ? <Badge label="Contrôle" color={colors.warn} /> : null}
@@ -114,12 +118,12 @@ export default function Devoirs() {
                             {[h.teacher, h.givenOn && `Donné le ${shortDate(parseYmd(h.givenOn))}`].filter(Boolean).join(' · ')}
                           </Txt>
                         ) : null}
-                      </View>
+                      </Dim>
                     </Pressable>
                   </View>
                 ))}
               </Card>
-            </View>
+            </FadeIn>
           ))
         )}
       </Slide>

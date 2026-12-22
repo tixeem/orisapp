@@ -34,20 +34,23 @@ export const ACCENT_LABELS: Record<AccentName, string> = {
   corail: 'Rouge',
 };
 
-/** Couleurs système iOS (mode sombre, listes groupées). */
+/**
+ * Gris légèrement bleutés, du plus profond au plus proche : chaque niveau
+ * s'éclaircit d'un cran régulier, ce qui donne la profondeur sans bordures.
+ */
 export const colors = {
-  bg: '#000000',
-  surface: '#1C1C1E',
-  surface2: '#2C2C2E',
-  surface3: '#3A3A3C',
-  border: '#FFFFFF14',
-  borderStrong: '#38383A',
-  text: '#FFFFFF',
-  muted: '#98989F',
-  faint: '#636366',
-  good: '#30D158',
-  warn: '#FF9F0A',
-  bad: '#FF453A',
+  bg: '#07080B',
+  surface: '#15171C',
+  surface2: '#20232A',
+  surface3: '#2E323C',
+  border: '#FFFFFF12',
+  borderStrong: '#292D36',
+  text: '#F5F7FA',
+  muted: '#9BA3B2',
+  faint: '#667080',
+  good: '#3DD68C',
+  warn: '#FFB13D',
+  bad: '#FF6161',
 };
 
 export const radius = { sm: 8, md: 12, lg: 14, pill: 999 };

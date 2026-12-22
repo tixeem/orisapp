@@ -1,20 +1,21 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { Animated, AppState, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextStyle, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import {
   cityNow, dayName, deg, Forecast, hhmm, labelOf, localMs, summary, tempColor, uvLevel, windDirName,
 } from '../api/meteo';
 import { router } from 'expo-router';
 import { Section, SectionId, SECTIONS } from '../store/layout';
 import { usePlaces } from '../store/places';
-import { FadeIn, PressScale, useAnimatedNumber } from './motion';
+import { FadeIn, Needle, PressScale, Seen, useAnimatedNumber, useGrow } from './motion';
 import { UiIcon, UiIconName, WeatherIcon } from './WeatherIcon';
 
 export const W = 'rgba(255,255,255,'; // préfixe pour les blancs transparents
-const soft = `${W}0.62)`;
+const soft = `${W}0.68)`;
+const RAIN = '#8FD8FF';
 
 /* ---------- Briques ---------- */
 
@@ -56,7 +57,6 @@ export function CityView({ name, gps, f, refreshing, onRefresh, error, topColor 
   const insets = useSafeAreaInsets();
   const [y] = useState(() => new Animated.Value(0));
   const today = f.days[0];
-  const temp = useAnimatedNumber(f.current.temp, 1100);
   const { layout } = usePlaces();
 
   // iOS laisse parfois la page décalée vers le bas après « tirer pour actualiser »
@@ -84,13 +84,29 @@ export function CityView({ name, gps, f, refreshing, onRefresh, error, topColor 
       }, wait);
     }
   }, [onRefresh, settle]);
+  // Les blocs s'animent quand ils arrivent à l'écran, pas avant.
+  const { height } = useWindowDimensions();
+  const reveals = useRef(new Map<string, { top: number; show: () => void }>());
+  const check = useCallback(() => {
+    const limit = offsetY.current + height - insets.top - 110;
+    reveals.current.forEach((r, k) => {
+      if (r.top < limit) {
+        reveals.current.delete(k);
+        r.show();
+      }
+    });
+  }, [height, insets.top]);
+  const register = useCallback((key: string, top: number, show: () => void) => {
+    reveals.current.set(key, { top, show });
+    check();
+  }, [check]);
   const bigOpacity = y.interpolate({ inputRange: [0, 110], outputRange: [1, 0], extrapolate: 'clamp' });
   const smallOpacity = y.interpolate({ inputRange: [90, 140], outputRange: [0, 1], extrapolate: 'clamp' });
 
   return (
     <View style={{ flex: 1 }}>
       {/* Bandeau compact qui apparaît en défilant */}
-      <Animated.View pointerEvents="none" style={[s.compact, { paddingTop: insets.top + 6, opacity: smallOpacity }]}>
+      <Animated.View pointerEvents="none" style={[s.compact, { paddingTop: insets.top + 6, opacity: smallOpacity, transform: [{ translateY: y.interpolate({ inputRange: [90, 140], outputRange: [-8, 0], extrapolate: 'clamp' }) }] }]}>
         <LinearGradient colors={[topColor, topColor, `${topColor}00`]} locations={[0, 0.7, 1]} style={StyleSheet.absoluteFill} />
         <T size={20} weight="600">{name}</T>
         <T size={14} color={soft}>{deg(f.current.temp)} | {labelOf(f.current.code, f.current.isDay)}</T>
@@ -106,14 +122,23 @@ export function CityView({ name, gps, f, refreshing, onRefresh, error, topColor 
         scrollEventThrottle={16}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
           useNativeDriver: true,
-          listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => { offsetY.current = e.nativeEvent.contentOffset.y; },
+          listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => { offsetY.current = e.nativeEvent.contentOffset.y; check(); },
         })}
         onScrollBeginDrag={() => { dragging.current = true; }}
         onScrollEndDrag={() => { dragging.current = false; if (!pulling) settle(); }}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={handleRefresh} tintColor="#FFFFFF" />}
       >
         {/* En-tête */}
-        <Animated.View style={{ marginBottom: 34, opacity: bigOpacity }}>
+        <Animated.View
+          style={{
+            marginBottom: 34, opacity: bigOpacity,
+            // L'en-tête défile moins vite que les cartes et s'étire un peu quand on tire.
+            transform: [
+              { translateY: y.interpolate({ inputRange: [0, 140], outputRange: [0, 52], extrapolate: 'clamp' }) },
+              { scale: y.interpolate({ inputRange: [-140, 0, 140], outputRange: [1.06, 1, 0.92], extrapolate: 'clamp' }) },
+            ],
+          }}
+        >
         <FadeIn style={{ alignItems: 'center' }}>
           {gps && name !== 'Ma position' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -122,7 +147,7 @@ export function CityView({ name, gps, f, refreshing, onRefresh, error, topColor 
             </View>
           ) : null}
           <T size={32} weight="500" lines={1} style={{ marginTop: 2 }}>{name}</T>
-          <T size={98} weight="200" style={{ lineHeight: 108, marginLeft: 22, letterSpacing: -2 }}>{deg(temp ?? f.current.temp)}</T>
+          <T size={98} weight="200" style={{ lineHeight: 108, marginLeft: 22, letterSpacing: -2 }}><Temp value={f.current.temp} /></T>
           <T size={19} weight="500" color={`${W}0.9)`}>{labelOf(f.current.code, f.current.isDay)}</T>
           {today ? <T size={19} weight="500" style={{ marginTop: 2 }}>Max. {deg(today.max)}  Min. {deg(today.min)}</T> : null}
         </FadeIn>
@@ -135,12 +160,12 @@ export function CityView({ name, gps, f, refreshing, onRefresh, error, topColor 
         ) : null}
 
         {blocks(layout).map((b, i) => (
-          <FadeIn key={b.key} delay={80 + i * 60}>
+          <RevealBlock key={b.key} id={b.key} delay={80 + i * 60} register={register}>
             {b.kind === 'tiles' ? <Tiles f={f} ids={b.ids} />
               : b.id === 'heures' ? <Hourly f={f} />
               : b.id === 'pluie' ? <RainSoon f={f} />
               : <Daily f={f} />}
-          </FadeIn>
+          </RevealBlock>
         ))}
 
         <PressScale onPress={() => router.push('/reglages')} style={s.editBtn}>
@@ -154,6 +179,41 @@ export function CityView({ name, gps, f, refreshing, onRefresh, error, topColor 
       </Animated.ScrollView>
     </View>
   );
+}
+
+/** Température qui défile ; isolée pour ne pas redessiner toute la page à chaque image. */
+function Temp({ value }: { value: number }) {
+  return <>{deg(useAnimatedNumber(value, 1100) ?? value)}</>;
+}
+
+/** Bloc qui prévient ses jauges quand il arrive à l'écran. */
+function RevealBlock({ id, delay, register, children }: {
+  id: string; delay: number; register: (key: string, top: number, show: () => void) => void; children: React.ReactNode;
+}) {
+  const [seen, setSeen] = useState(false);
+  return (
+    <View onLayout={(e) => { if (!seen) register(id, e.nativeEvent.layout.y, () => setSeen(true)); }}>
+      <FadeIn delay={delay}>
+        <Seen.Provider value={seen}>{children}</Seen.Provider>
+      </FadeIn>
+    </View>
+  );
+}
+
+/** Barre qui pousse depuis la gauche ou le bas. */
+function Grow({ delay, from, style, children }: { delay: number; from: 'left' | 'bottom'; style: ViewStyle; children?: React.ReactNode }) {
+  const v = useGrow(delay, 800);
+  return (
+    <Animated.View style={[style, { transformOrigin: from, transform: [from === 'left' ? { scaleX: v } : { scaleY: v }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Repère rond d'une jauge, posé une fois la barre en place. */
+function CurDot({ at, delay = 0, style }: { at: number; delay?: number; style?: ViewStyle }) {
+  const v = useGrow(delay, 420);
+  return <Animated.View style={[s.curDot, { left: `${Math.min(1, Math.max(0, at)) * 100}%`, opacity: v, transform: [{ scale: v }] }, style]} />;
 }
 
 /** Regroupe les tuiles qui se suivent dans une même grille. */
@@ -230,10 +290,13 @@ function Hourly({ f }: { f: Forecast }) {
             <View style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
               {h.event ? <SunEvent up={h.event === 'sunrise'} /> : <WeatherIcon code={h.code!} isDay={h.isDay} size={28} />}
             </View>
-            {h.prob != null && h.prob >= 20 && !h.event ? (
-              <T size={11} weight="700" color="#7FD3FF" style={{ marginTop: -6, marginBottom: 2 }}>{Math.round(h.prob / 10) * 10} %</T>
-            ) : <View style={{ height: 13 }} />}
-            <T size={h.event ? 13 : 18} weight="500">{h.temp}</T>
+            {/* Hauteurs fixes : toutes les températures sont sur la même ligne. */}
+            <View style={{ height: 15, marginTop: -5, marginBottom: 3 }}>
+              {h.prob != null && h.prob >= 20 && !h.event ? (
+                <T size={11} weight="700" color={RAIN}>{Math.round(h.prob / 10) * 10} %</T>
+              ) : null}
+            </View>
+            <T size={h.event ? 13 : 18} weight="500" style={{ lineHeight: 22 }}>{h.temp}</T>
           </View>
         ))}
       </ScrollView>
@@ -270,8 +333,10 @@ function RainSoon({ f }: { f: Forecast }) {
       <CardTitle icon="umbrella">PLUIE DANS LES 2 H</CardTitle>
       <T size={16} weight="500" style={{ marginTop: 8 }}>{text}</T>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 56, gap: 6, marginTop: 12 }}>
-        {next.map((q) => (
-          <View key={q.time} style={{ flex: 1, height: Math.max(3, (q.mm / max) * 56), borderRadius: 4, backgroundColor: q.mm >= 0.1 ? '#5AC8FA' : `${W}0.2)` }} />
+        {next.map((q, i) => (
+          <Grow key={q.time} from="bottom" delay={120 + i * 45} style={{ flex: 1, height: Math.max(3, (q.mm / max) * 56), borderRadius: q.mm >= 0.1 ? 5 : 1.5, overflow: 'hidden' }}>
+            <LinearGradient colors={q.mm >= 0.1 ? ['#8FD8FF', '#4AA8EE'] : [`${W}0.22)`, `${W}0.22)`]} style={{ flex: 1 }} />
+          </Grow>
         ))}
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
@@ -301,18 +366,14 @@ function Daily({ f }: { f: Forecast }) {
               <T size={17} weight="500" style={{ width: 98 }} lines={1}>{dayName(d.date, i)}</T>
               <View style={{ width: 40, alignItems: 'center' }}>
                 <WeatherIcon code={d.code} size={26} />
-                {d.prob >= 30 ? <T size={10} weight="700" color="#7FD3FF">{Math.round(d.prob / 10) * 10} %</T> : null}
+                {d.prob >= 30 ? <T size={10} weight="700" color={RAIN}>{Math.round(d.prob / 10) * 10} %</T> : null}
               </View>
               <T size={17} weight="500" color={soft} style={{ width: 40, textAlign: 'right' }}>{deg(d.min)}</T>
               <View style={s.track}>
-                <LinearGradient
-                  colors={[tempColor(d.min), tempColor(d.max)]}
-                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                  style={{ position: 'absolute', top: 0, bottom: 0, left: `${a * 100}%`, width: `${Math.max(4, (b - a) * 100)}%`, borderRadius: 3 }}
-                />
-                {cur != null ? (
-                  <View style={[s.curDot, { left: `${Math.min(1, Math.max(0, cur)) * 100}%` }]} />
-                ) : null}
+                <Grow from="left" delay={80 + i * 45} style={{ position: 'absolute', top: 0, bottom: 0, left: `${a * 100}%`, width: `${Math.max(4, (b - a) * 100)}%`, borderRadius: 3, overflow: 'hidden' }}>
+                  <LinearGradient colors={[tempColor(d.min), tempColor(d.max)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+                </Grow>
+                {cur != null ? <CurDot at={cur} delay={560} /> : null}
               </View>
               <T size={17} weight="500" style={{ width: 38, textAlign: 'right' }}>{deg(d.max)}</T>
             </View>
@@ -351,8 +412,8 @@ function Tiles({ f, ids }: { f: Forecast; ids: SectionId[] }) {
         <T size={34} weight="500">{Math.round(c.uv)}</T>
         <T size={18} weight="600">{uvLevel(c.uv)}</T>
         <View style={{ height: 6, borderRadius: 3, marginTop: 12, overflow: 'visible' }}>
-          <LinearGradient colors={['#5BD68A', '#FFD60A', '#FF9F0A', '#FF453A', '#BF5AF2']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1, borderRadius: 3 }} />
-          <View style={[s.curDot, { left: `${Math.min(1, c.uv / 11) * 100}%`, top: -1 }]} />
+          <LinearGradient colors={['#5BD68A', '#FFD54A', '#FFA53D', '#FF5F57', '#B96BF0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1, borderRadius: 3 }} />
+          <CurDot at={c.uv / 11} delay={260} />
         </View>
         <T size={13} color={soft} style={{ marginTop: 'auto' }}>Max. aujourd&apos;hui : {Math.round(today?.uv ?? 0)}</T>
       </Tile>
@@ -425,23 +486,38 @@ function SunTile({ f, now }: { f: Forecast; now: number }) {
   const title = now < rise ? 'LEVER' : beforeSet ? 'COUCHER' : 'LEVER';
   const big = now < rise ? hhmm(today.sunrise) : beforeSet ? hhmm(today.sunset) : hhmm(tomorrow?.sunrise ?? today.sunrise);
   const small = now < rise || !beforeSet ? `Coucher : ${hhmm(today.sunset)}` : `Lever : ${hhmm(today.sunrise)}`;
-  const p = Math.min(1, Math.max(0, (now - rise) / (set - rise)));
+  const target = Math.min(1, Math.max(0, (now - rise) / (set - rise)));
   const w = 130;
   const h = 46;
-  // Arc de la course du soleil (demi-ellipse)
-  const sx = 4 + p * (w - 8);
-  const sy = h - 4 - Math.sin(p * Math.PI) * (h - 10);
-  const day = now >= rise && now <= set;
   return (
     <Tile icon="sunrise" title={title}>
       <T size={30} weight="500">{big}</T>
-      <Svg width="100%" height={h + 6} viewBox={`0 0 ${w} ${h + 6}`} style={{ marginTop: 6 }}>
-        <Path d={`M4 ${h - 4} Q ${w / 2} ${-h + 16} ${w - 4} ${h - 4}`} stroke={`${W}0.35)`} strokeWidth={1.6} fill="none" />
-        <Line x1={0} y1={h - 4} x2={w} y2={h - 4} stroke={`${W}0.3)`} strokeWidth={1} />
-        {day ? <Circle cx={sx} cy={sy} r={5} fill="#FFD60A" stroke="#FFFFFF" strokeWidth={1.5} /> : null}
-      </Svg>
+      <SunArc w={w} h={h} target={target} day={now >= rise && now <= set} />
       <T size={13} color={soft} style={{ marginTop: 'auto' }}>{small}</T>
     </Tile>
+  );
+}
+
+/** Course du soleil : la partie déjà parcourue se colore jusqu'à sa position actuelle. */
+function SunArc({ w, h, target, day }: { w: number; h: number; target: number; day: boolean }) {
+  const seen = React.useContext(Seen);
+  const t = useAnimatedNumber(seen ? target : 0, 1300) ?? 0;
+  const base = h - 4;
+  const peak = -h + 16;
+  const x = 4 + t * (w - 8);
+  const y = (1 - t) ** 2 * base + 2 * t * (1 - t) * peak + t * t * base;
+  return (
+    <Svg width="100%" height={h + 6} viewBox={`0 0 ${w} ${h + 6}`} style={{ marginTop: 6 }}>
+      <Path d={`M4 ${base} Q ${w / 2} ${peak} ${w - 4} ${base}`} stroke={`${W}0.28)`} strokeWidth={2} strokeLinecap="round" fill="none" />
+      <Line x1={0} y1={base} x2={w} y2={base} stroke={`${W}0.3)`} strokeWidth={1} />
+      {day ? (
+        <>
+          <Path d={`M4 ${base} Q ${4 + t * (w / 2 - 4)} ${base + t * (peak - base)} ${x} ${y}`} stroke="#FFD54A" strokeWidth={2} strokeLinecap="round" fill="none" />
+          <Circle cx={x} cy={y} r={8} fill="#FFD54A" opacity={0.28} />
+          <Circle cx={x} cy={y} r={4.6} fill="#FFD54A" stroke="#FFFFFF" strokeWidth={1.4} />
+        </>
+      ) : null}
+    </Svg>
   );
 }
 
@@ -449,6 +525,7 @@ function Compass({ dir, speed }: { dir: number; speed: number }) {
   const size = 96;
   const c = size / 2;
   return (
+    <View style={{ width: size, height: size }}>
     <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
       <Circle cx={c} cy={c} r={c - 4} stroke={`${W}0.25)`} strokeWidth={1} fill="none" />
       {Array.from({ length: 36 }, (_, i) => {
@@ -464,16 +541,21 @@ function Compass({ dir, speed }: { dir: number; speed: number }) {
           <SvgText fontFamily="Helvetica" key={l as string} x={c + Math.sin(r) * (c - 17)} y={c - Math.cos(r) * (c - 17) + 4} fontSize={10} fontWeight="700" fill={`${W}0.75)`} textAnchor="middle">{l}</SvgText>
         );
       })}
-      {/* Flèche : le vent souffle VERS dir + 180° */}
-      <G rotation={dir + 180} origin={`${c}, ${c}`}>
+    </Svg>
+    {/* Flèche : le vent souffle VERS dir + 180° */}
+    <Needle angle={dir + 180} size={size} wrap>
+      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         <Line x1={c} y1={c + 26} x2={c} y2={c - 22} stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round" />
         <Path d={`M${c - 5} ${c - 18} L${c} ${c - 28} L${c + 5} ${c - 18}z`} fill="#FFFFFF" />
         <Circle cx={c} cy={c + 26} r={2.6} fill="#FFFFFF" />
-      </G>
+      </Svg>
+    </Needle>
+    <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ position: 'absolute' }}>
       <Circle cx={c} cy={c} r={15} fill="rgba(20,30,50,0.85)" />
       <SvgText fontFamily="Helvetica" x={c} y={c + 2} fontSize={13} fontWeight="700" fill="#FFFFFF" textAnchor="middle">{Math.round(speed)}</SvgText>
       <SvgText fontFamily="Helvetica" x={c} y={c + 11} fontSize={7} fill={`${W}0.7)`} textAnchor="middle">km/h</SvgText>
     </Svg>
+    </View>
   );
 }
 
@@ -484,9 +566,9 @@ function Pressure({ hpa }: { hpa: number }) {
   const max = 1060;
   const p = Math.min(1, Math.max(0, (hpa - min) / (max - min)));
   const a0 = -135;
-  const ang = ((a0 + p * 270) * Math.PI) / 180;
   return (
     <View style={{ alignItems: 'center', flex: 1, justifyContent: 'center' }}>
+      <View style={{ width: size, height: size }}>
       <Svg width={size} height={size}>
         {Array.from({ length: 41 }, (_, i) => {
           const a = ((a0 + (i / 40) * 270) * Math.PI) / 180;
@@ -494,19 +576,24 @@ function Pressure({ hpa }: { hpa: number }) {
             <Line key={i} x1={c + Math.sin(a) * (c - 4)} y1={c - Math.cos(a) * (c - 4)} x2={c + Math.sin(a) * (c - 11)} y2={c - Math.cos(a) * (c - 11)} stroke={`${W}0.3)`} strokeWidth={1.2} />
           );
         })}
-        <Line x1={c + Math.sin(ang) * (c - 2)} y1={c - Math.cos(ang) * (c - 2)} x2={c + Math.sin(ang) * (c - 14)} y2={c - Math.cos(ang) * (c - 14)} stroke="#FFFFFF" strokeWidth={3.5} strokeLinecap="round" />
         <SvgText fontFamily="Helvetica" x={c} y={c + 4} fontSize={20} fontWeight="600" fill="#FFFFFF" textAnchor="middle">{Math.round(hpa)}</SvgText>
         <SvgText fontFamily="Helvetica" x={c} y={c + 18} fontSize={10} fill={`${W}0.7)`} textAnchor="middle">hPa</SvgText>
         <SvgText fontFamily="Helvetica" x={c - 28} y={size - 4} fontSize={9} fill={`${W}0.6)`} textAnchor="middle">Basse</SvgText>
         <SvgText fontFamily="Helvetica" x={c + 28} y={size - 4} fontSize={9} fill={`${W}0.6)`} textAnchor="middle">Haute</SvgText>
       </Svg>
+      <Needle angle={a0 + p * 270} start={a0} size={size}>
+        <Svg width={size} height={size}>
+          <Line x1={c} y1={3} x2={c} y2={14} stroke="#FFFFFF" strokeWidth={3.5} strokeLinecap="round" />
+        </Svg>
+      </Needle>
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
   shadow: { textShadowColor: 'rgba(0,0,0,0.18)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
-  glass: { borderRadius: 18, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)' },
+  glass: { borderRadius: 18, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.2)' },
   compact: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2, alignItems: 'center', paddingBottom: 22 },

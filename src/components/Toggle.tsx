@@ -15,7 +15,7 @@ export function Toggle({ value, onChange, color, disabled }: {
 }) {
   const v = useRef(new Animated.Value(value ? 1 : 0)).current;
   useEffect(() => {
-    Animated.spring(v, { toValue: value ? 1 : 0, useNativeDriver: false, speed: 22, bounciness: 6 }).start();
+    Animated.spring(v, { toValue: value ? 1 : 0, stiffness: 420, damping: 36, mass: 0.9, useNativeDriver: false }).start();
   }, [value, v]);
 
   return (

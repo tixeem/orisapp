@@ -8,7 +8,7 @@ import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../../components/Icon';
 import { Logo } from '../../components/Logo';
-import { tabNav } from '../../components/motion';
+import { spring, tabNav } from '../../components/motion';
 import { useSession } from '../../store/session';
 import { alpha, colors } from '../../theme';
 
@@ -27,7 +27,7 @@ function TabIcon({ focused, children }: { focused: boolean; children: React.Reac
   useEffect(() => {
     if (focused && !prev.current) {
       v.setValue(0.82);
-      Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 14 }).start();
+      Animated.spring(v, { toValue: 1, ...spring.pop }).start();
     }
     prev.current = focused;
   }, [focused, v]);
