@@ -873,19 +873,22 @@ def croissance(ev, draw, seed=2, grow=7.0):
         f += 1
 
 
-# ---------- 6. croissance en chaîne : une file de balles, jusqu'à ce que tout soit vide ----------
-def chaine(ev, draw, seed=1, total=8):
+# ---------- 6. croissance en chaîne : le cercle rétrécit après chaque balle, jusqu'au vide ----------
+def chaine(ev, draw, seed=7, total=10):
     rng = np.random.default_rng(seed)
     fx = Particles(rng)
-    R, r0, G, SUB, TOP, WHITE = 440, 26, 1300, 10, -640, (255, 255, 255)
-    grow = np.geomspace(20, 85, total)  # chaque balle grossit plus vite que la précédente
-    base = lambda i: 0.52 + i / total
+    G, SUB, WHITE = 1300, 10, (255, 255, 255)
+    size = np.linspace(470, 75, total)  # rayon du cercle pour chaque balle
+    start = np.linspace(26, 14, total)
+    grow = (size - start) / np.linspace(19, 6, total)  # de moins en moins de rebonds
+    R, r0 = size[0], start[0]
+    base = lambda i: 0.52 + i / total * 1.0
     paint, ops, clear = np.zeros((H, W, 3), np.uint8), [], False  # traces : rejouées seulement si on dessine
-    cur, state = 0, "fall"  # fall -> grow -> full -> (burst) fall suivante
-    p, v = np.array([0.0, TOP]), np.array([0.0, 250.0])
-    r, target, E, nb, last, tfull = r0, r0, 0, 0, -1, 0
-    f, end, slide, gate, flash, shake = 0, None, 0.0, 1.0, 0, 0
-    waves, shards, hits, trail = [], [], [], []
+    cur, state = 0, "grow"  # grow -> full -> (éclatement) grow suivante
+    p, v = np.zeros(2), np.array([720.0, -620.0])
+    r, target, E, nb, last, tfull = 2.0, r0, 0.5 * v @ v, 0, -1, 0
+    f, end, flash, shake = 0, None, 0, 0
+    waves, shards, hits = [], [], []
     chaine.fills = fills = []
     while end is None or f < end:
         for s in range(SUB):
@@ -893,20 +896,22 @@ def chaine(ev, draw, seed=1, total=8):
             t = f / FPS + s * dt
             if state == "none":
                 break
+            if state == "grow":  # le cercle se resserre vers sa nouvelle taille
+                R += (size[cur] - R) * dt * 9
             if state == "full":
                 r += (R - 6 - r) * dt * 30
                 p *= 1 - min(1, dt * 30)
                 if t - tfull < 0.22:
                     continue
                 # éclatement
-                n = 420 if cur < total - 1 else 900
+                n = int(200 + 0.5 * R) // 6 * 6 if cur < total - 1 else 900
                 a, d = rng.uniform(0, 6.283, n), R * np.sqrt(rng.uniform(0, 1, n))
-                sp = 150 + d * rng.uniform(0.8, 3.2, n)
+                sp = 150 + (d if cur < total - 1 else 420) * rng.uniform(0.4, 3.2, n)
                 for h in range(6):
                     q = slice(h * n // 6, (h + 1) * n // 6)
                     c = hue(base(cur) + (h - 3) * 0.02, 0.35 + 0.1 * h)
                     fx.add(CX + d[q] * np.cos(a[q]), CY + d[q] * np.sin(a[q]), np.cos(a[q]) * sp[q],
-                           np.sin(a[q]) * sp[q] - 150, c, 1.5, 15)
+                           np.sin(a[q]) * sp[q] - 150, c, 1.5, 6 + R / 50)
                 waves += [[R, 1.6, hue(base(cur))], [60.0, 1.3, WHITE]]
                 m = penta(5 + cur)
                 ev.append((t, s_pop(m - 12), 1.3, 0))
@@ -914,12 +919,12 @@ def chaine(ev, draw, seed=1, total=8):
                 for j, o in enumerate((0, 2, 4)):
                     ev.append((t + j * 0.04, ("piano", penta(5 + cur + o)), 0.6, j / 2 - 0.5))
                 flash, shake = 1, 1.8
-                ops, clear, trail = [], True, []
+                ops, clear = [], True
                 cur += 1
-                if cur == total:  # plus rien dans la file : l'anneau explose à son tour
+                if cur == total:  # dernier cercle : il explose à son tour
                     state, end, shake = "none", f + int(2.5 * FPS), 3
-                    w = 2 * math.pi / 60
-                    for j in range(60):
+                    w = 2 * math.pi / 24
+                    for j in range(24):
                         b, sp = j * w, rng.uniform(250, 900)
                         shards.append([R * math.cos(b), R * math.sin(b), sp * math.cos(b), sp * math.sin(b),
                                        b + math.pi / 2, rng.normal(0, 7), w * R * 0.45, 1.4, WHITE])
@@ -929,21 +934,17 @@ def chaine(ev, draw, seed=1, total=8):
                     for j, q in enumerate((45, 57, 64, 69, 73, 76, 81, 88)):
                         ev.append((t + j * 0.055, ("piano", q), 0.7, j / 4 - 1))
                     break
-                state, slide = "fall", 1.0
-                p, v = np.array([0.0, TOP]), np.array([0.0, 250.0])
-                r = target = r0
-                nb = 0
+                state, nb = "grow", 0
+                r0 = start[cur]
+                r, target = 2.0, r0
+                a = rng.uniform(0, 6.283)
+                p, v = np.zeros(2), (950 - 35 * cur) * np.array([math.cos(a), math.sin(a)])
+                E = 0.5 * v @ v
                 continue
             v[1] += G * dt
             p += v * dt
             r += (target - r) * dt * 28
             d = math.hypot(*p)
-            if state == "fall":
-                if d < R - r - 4:
-                    state = "grow"
-                    v[0] = rng.choice([-1, 1]) * rng.uniform(260, 420)
-                    E = 0.5 * v @ v - G * p[1]
-                continue
             if d > R - r:
                 n = p / d
                 p = n * (R - r)
@@ -954,15 +955,15 @@ def chaine(ev, draw, seed=1, total=8):
                     if t - last > 0.05:
                         last = t
                         nb += 1
-                        target = min(target + grow[cur], R - 6)
-                        x = (target - r0) / (R - r0)
-                        m = penta(int(cur // 2 + x * 11), 52)
+                        target = min(target + grow[cur], size[cur] - 6)
+                        x = min(1, (target - r0) / (size[cur] - r0))
+                        m = penta(int(cur * 0.6 + x * 11), 52)
                         ev.append((t, s_bounce(m), 0.55, p[0] / 400))
                         ev.append((t, s_bounce(m - 12), 0.5 * x, 0))
                         fx.spark(CX + n[0] * R, CY + n[1] * R, hue(base(cur), 0.4), 14, 420)
-                        hits.append([math.atan2(n[1], n[0]), t, 10 + 16 * x])
+                        hits.append([math.atan2(n[1], n[0]), t, (10 + 16 * x) * R / 470])
                         shake = max(shake, 0.9 * x)
-            if r >= R - 14:
+            if r >= size[cur] - 12 and R < size[cur] + 6:
                 state, tfull = "full", t
                 fills.append((round(t, 1), nb))
             if s % 3 == 0:
@@ -980,9 +981,7 @@ def chaine(ev, draw, seed=1, total=8):
         waves = [w for w in waves if w[1] > 0]
         shards = [h for h in shards if h[7] > 0]
         hits = [h for h in hits if now - h[1] < 0.6]
-        flash *= 0.86; shake *= 0.85; slide *= 0.86
-        gate += ((1.0 if state == "fall" else 0.0) - gate) * 0.3
-        trail = (trail + [p.copy()])[-16:]
+        flash *= 0.86; shake *= 0.85
         if draw is True or (draw and f in draw):
             if clear:
                 paint[:] = 0
@@ -993,10 +992,6 @@ def chaine(ev, draw, seed=1, total=8):
             ops = []
             img = paint.copy()
             lay = np.zeros_like(img)
-            if state == "fall":
-                for j, q in enumerate(trail):
-                    u = j / len(trail)
-                    disc(lay, CX + q[0], CY + q[1], r * u, mul(hue(base(cur)), u * 0.5))
             for w in waves:
                 if w[0] < 1400:
                     disc(lay, CX, CY, w[0], mul(w[2], min(1, w[1]) ** 2 * 0.5), 1 + int(9 * min(1, w[1])))
@@ -1006,10 +1001,6 @@ def chaine(ev, draw, seed=1, total=8):
                          mul(c, min(1, l)), 9, cv2.LINE_AA, 4)
             fx.draw(lay)
             img = np.maximum(img, lay)
-            for i in range(cur + 1, total):  # la file d'attente
-                x, y = CX + (i - cur + slide) * 68, CY + TOP
-                disc(img, x, y, r0, WHITE)
-                disc(img, x, y, r0 - 3.5, mul(hue(base(i)), 0.85))
             if state != "none":
                 x, y = CX + p[0], CY + p[1]
                 hot = min(1, max(0, (now - tfull) / 0.22)) if state == "full" else 0
@@ -1017,8 +1008,7 @@ def chaine(ev, draw, seed=1, total=8):
                 disc(img, x, y, r, WHITE)
                 disc(img, x, y, r - 4, tuple(map(float, c + (255 - c) * hot * 0.8)))
                 disc(img, x - r * 0.32, y - r * 0.34, r * 0.16, WHITE)
-                g = 0.17 * gate  # l'anneau s'ouvre en haut pour laisser entrer la balle
-                th = np.linspace(-math.pi / 2 + g, 1.5 * math.pi - g, 500)
+                th = np.linspace(0, 2 * math.pi, 500)
                 q = np.full(500, R + 6.0)
                 for ang, t0, amp in hits:
                     u = now - t0
