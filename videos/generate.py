@@ -1,7 +1,7 @@
 """Vidéos satisfaisantes : anneaux + balles (1080x1920, 60 i/s, son synchronisé).
 
 pip install numpy opencv-python-headless pillow   (+ ffmpeg)
-python generate.py [evasion|multiplication|orbites|elise|croissance ...] [--sim]
+python generate.py [duel|evasion|multiplication|orbites|elise|croissance ...] [--sim]
 """
 import colorsys, math, subprocess, sys, wave
 from functools import lru_cache
@@ -45,8 +45,8 @@ def arc(img, r, a0, a1, c, t):
 
 
 @lru_cache(None)
-def text_mask(s, size):
-    for name in ("DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"):
+def text_mask(s, size, font=None):
+    for name in (*([font] if font else []), "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"):
         try:
             f = ImageFont.truetype(name, size)
             break
@@ -58,8 +58,8 @@ def text_mask(s, size):
     return np.asarray(im)
 
 
-def text(img, s, x, y, size, c):
-    m = text_mask(s, size)
+def text(img, s, x, y, size, c, font=None):
+    m = text_mask(s, size, font)
     h, w = m.shape
     x0, y0 = int(x - w / 2), int(y - h / 2)
     roi = img[y0:y0 + h, x0:x0 + w]
@@ -387,6 +387,215 @@ def evasion(ev, draw, seed=49, total=50, ga=0.62, twist=0.36):
         f += 1
 
 
+# ---------- 5. duel : « choisis ta couleur », le dernier anneau désigne le gagnant ----------
+TEAMS = [("ROUGE", (35, 25, 235)), ("BLEU", (245, 85, 15)), ("VERT", (25, 190, 35)), ("JAUNE", (0, 190, 245))]
+BLACK = "InterDisplay-Black.otf"
+
+
+def duel(ev, draw, seed=32, total=40, ga=0.34, twist=0.35):
+    rng = np.random.default_rng(seed)
+    fx = Particles(rng)
+    R0, GAP, r, G, SUB, GA, WHITE = 250, 15, 25, 850, 8, ga, (255, 255, 255)
+    rad = R0 + GAP * np.arange(total, dtype=float)
+    rot = twist * np.arange(total) + rng.uniform(0, 6)
+    order = rng.permutation(4)
+    P = np.array([[-105.0, 0], [-35, 0], [35, 0], [105, 0]])[order]
+    a = rng.uniform(0, 6.28, 4)
+    V = 520 * np.column_stack([np.cos(a), np.sin(a)])
+    k, f, end, fend, win = 0, 0, None, None, None
+    owner, tint = None, np.array([200.0, 200, 200])
+    flash = shake = lit = 0
+    combo, lastb, last, lastc, beat = 0, -9, -1, -1, 0
+    waves, shards, hits, trails, breaks = [], [], [], [[] for _ in range(4)], []
+    duel.breaks = breaks
+    while end is None or f < end:
+        slow = 1 if end is None else 0.15 + 0.85 * min(1, max(0, (f - fend) / FPS - 0.6) / 1.0)
+        for s in range(SUB):
+            dt = slow / FPS / SUB
+            t = f / FPS + s / FPS / SUB
+            rad += (R0 + GAP * (np.arange(total) - k) - rad) * dt * 6
+            rot += 1.25 * dt
+            V[:, 1] += G * dt
+            P += V * dt
+            if k == total:
+                continue
+            for i in range(4):  # chocs entre balles
+                for j in range(i):
+                    n = P[i] - P[j]
+                    l = math.hypot(*n) or 1e-6
+                    if l < 2 * r:
+                        n = n / l
+                        P[i] += n * (r - l / 2)
+                        P[j] -= n * (r - l / 2)
+                        rel = (V[i] - V[j]) @ n
+                        if rel < 0:
+                            V[i] -= rel * n
+                            V[j] += rel * n
+                            if rel < -150 and t - lastc > 0.06:
+                                ev.append((t, s_bounce(81 + 3 * int(rng.integers(3))), 0.16, P[i, 0] / 400))
+                                q = (P[i] + P[j]) / 2
+                                fx.spark(CX + q[0], CY + q[1], WHITE, 6, 260)
+                                lastc = t
+            for i in rng.permutation(4):
+                if k == total:
+                    break
+                p, v = P[i], V[i]
+                d = math.hypot(*p)
+                if d <= rad[k] - r:
+                    continue
+                ang = math.atan2(p[1], p[0])
+                off = (ang - rot[k] + math.pi) % (2 * math.pi) - math.pi
+                n = p / d
+                if abs(off) < GA - 0.05:
+                    if d <= rad[k]:
+                        continue
+                    combo = combo + 1 if t - lastb < 0.45 else 0
+                    near = t - lastb < 0.07
+                    lastb = t
+                    breaks.append((t, int(i)))
+                    m = penta(min(5 + k // 6 + combo, 19))
+                    pan = p[0] / 400
+                    ev.append((t, s_pop(m), 0.45 if near else 1.0, 0))
+                    ev.append((t, s_bounce(m), 0.4 if near else 0.6, pan))
+                    ev.append((t + 0.012, s_glass(penta(5 + k // 8), k % 8), 0.3 if near else 0.5, -pan))
+                    c, a0, a1 = TEAMS[i][1], rot[k] + GA, rot[k] + 2 * math.pi - GA
+                    owner = i
+                    fx.ring(rad[k], a0, a1, c, 420, 60)
+                    waves.append([rad[k], 1.0, c])
+                    w = (a1 - a0) / 30
+                    for j in range(30):
+                        b = a0 + (j + 0.5) * w
+                        sp = rng.uniform(120, 460)
+                        shards.append([rad[k] * math.cos(b), rad[k] * math.sin(b), sp * math.cos(b), sp * math.sin(b),
+                                       b + math.pi / 2, rng.normal(0, 7), w * rad[k] * rng.uniform(0.3, 0.5), 1.0, c])
+                    k += 1
+                    flash, shake = 1, min(1.6, 1 + 0.15 * combo)
+                    if k == total:
+                        win, fend, end, shake = int(i), f, f + int(3.6 * FPS), 3
+                        b, sp = rng.uniform(0, 6.283, 900), rng.uniform(0.05, 1, 900) ** 0.6 * 2300
+                        for h in range(3):
+                            q = slice(h * 300, h * 300 + 300)
+                            fx.add(np.full(300, CX + p[0]), np.full(300, CY + p[1]), np.cos(b[q]) * sp[q],
+                                   np.sin(b[q]) * sp[q], c if h < 2 else WHITE, 1.8, 9)
+                        waves += [[20.0, 2.2, WHITE], [120.0, 1.8, c]]
+                        ev.append((max(0, t - 1.3), s_riser(), 0.7, 0))
+                        ev.append((t, s_boom(), 1.3, 0))
+                        ev.append((t, s_glass(69, 99, 160, 3.0, 0.7), 1.2, 0.4))
+                        ev.append((t, s_glass(64, 98, 160, 3.0, 0.7), 1.2, -0.4))
+                        for j, q in enumerate((45, 57, 64, 69, 73, 76, 81, 88)):
+                            ev.append((t + j * 0.055, ("piano", q), 0.75, j / 4 - 1))
+                else:
+                    imp = v @ n
+                    if imp > 0:
+                        v -= 2 * imp * n
+                        sp = math.hypot(*v)
+                        v *= np.clip(sp, 560, 1050) / sp
+                        if t - last > 0.06 and imp > 120:
+                            ev.append((t, s_bounce(penta([0, 2, 3, 4][i] + min(k // 10, 4), 57)),
+                                       0.2 + 0.25 * min(1, imp / 700), p[0] / 400))
+                            last = t
+                        if imp > 120:
+                            fx.spark(CX + p[0] + n[0] * r, CY + p[1] + n[1] * r, TEAMS[i][1], 8, 300)
+                            hits.append([ang, t, 18 * min(1, imp / 600), k])
+                            lit = 1
+                    p[:] = n * (rad[k] - r)
+        if k in range(total - 3, total) and f >= beat:  # battement de cœur sur les 3 derniers
+            for o, vol in ((0, 0.9), (0.14, 0.6)):
+                x, tt = sweep(95, 42, 25, 0.4)
+                ev.append((f / FPS + o, x * np.exp(-tt * 13) * np.minimum(1, (0.4 - tt) / 0.05), vol, 0))
+            beat = f + [42, 34, 27][k - total + 3]
+        dt = slow / FPS
+        fx.step(dt)
+        for w in waves:
+            w[0] += 1100 * dt
+            w[1] -= 2.6 * dt
+        for h in shards:
+            h[3] += 700 * dt
+            h[0] += h[2] * dt; h[1] += h[3] * dt; h[4] += h[5] * dt; h[7] -= 1.35 * dt
+        now = f / FPS
+        waves = [w for w in waves if w[1] > 0]
+        shards = [h for h in shards if h[7] > 0]
+        hits = [h for h in hits if now - h[1] < 0.6]
+        flash *= 0.87; shake *= 0.84; lit *= 0.88
+        if owner is not None:
+            tint += (np.array(TEAMS[owner][1], float) - tint) * 0.22
+        wr = r
+        if win is not None:  # la gagnante revient au centre et grandit
+            u = min(1, (f - fend) / FPS / 1.1)
+            u = u * u * (3 - 2 * u)
+            V[win] *= 0.9
+            P[win] *= 1 - 0.09 * u
+            wr = r + 125 * u + 5 * math.sin(now * 7) * u
+        for i in range(4):
+            trails[i] = (trails[i] + [P[i].copy()])[-20:]
+        if draw is True or (draw and f in draw):
+            img = np.zeros((H, W, 3), np.uint8)
+            if k < total:
+                z = int(170 + 30 * flash) // 4 * 4
+                text(img, str(total - k), CX, CY, z, mul(WHITE, (0.2 if total - k > 3 else 0.45) + 0.5 * flash), BLACK)
+            for i in range(total - 1, k - 1, -1):
+                al = float(np.clip((545 - rad[i]) / 60, 0, 1)) * (1 - 0.6 * (rad[i] - R0) / 300)
+                if al <= 0.01:
+                    continue
+                c = tint * al
+                if i == k:
+                    c = c + (255 - c) * (0.25 + 0.6 * lit)
+                th = np.linspace(rot[i] + GA, rot[i] + 2 * math.pi - GA, int(rad[i] * 0.7))
+                q = np.full(len(th), rad[i])
+                for ang, t0, amp, kh in hits:
+                    u = now - t0 - 0.018 * (i - k)
+                    if u >= 0 and i - k < 14:
+                        z = (th - ang + math.pi) % (2 * math.pi) - math.pi
+                        q = q + amp * 0.84 ** (i - k) * np.exp(-(z / 0.38) ** 2) * math.exp(-u * 8) * math.cos(u * 34)
+                pts = np.stack([CX + q * np.cos(th), CY + q * np.sin(th)], 1)
+                cv2.polylines(img, [np.round(pts * 16).astype(np.int32)], False, tuple(map(float, c)),
+                              9 if i == k else 5, cv2.LINE_AA, 4)
+            lay = np.zeros_like(img)
+            for w in waves:
+                if w[0] < 1300:
+                    disc(lay, CX, CY, w[0], mul(w[2], min(1, w[1]) ** 2 * 0.45), 1 + int(7 * min(1, w[1])))
+            for x, y, _, _, an, _, L, l, c in shards:
+                dx, dy = L * math.cos(an), L * math.sin(an)
+                cv2.line(lay, (fp(CX + x - dx), fp(CY + y - dy)), (fp(CX + x + dx), fp(CY + y + dy)),
+                         mul(c, l), 6 if l > 0.4 else 4, cv2.LINE_AA, 4)
+            fx.draw(lay)
+            for i in range(4):
+                for j, q in enumerate(trails[i]):
+                    u = j / len(trails[i])
+                    disc(lay, CX + q[0], CY + q[1], r * (0.25 + 0.7 * u), mul(TEAMS[i][1], u * 0.6))
+            img = np.maximum(img, lay)
+            for i in sorted(range(4), key=lambda i: i == win):
+                R = wr if i == win else r
+                x, y = CX + P[i, 0], CY + P[i, 1]
+                disc(img, x, y, R, WHITE)
+                disc(img, x, y, R - 4, TEAMS[i][1])
+                disc(img, x - R * 0.3, y - R * 0.32, R * 0.2, WHITE)
+            if shake > 0.03:
+                z = 1 + 0.012 * shake
+                M = np.float32([[z, 0, CX * (1 - z) + 5 * shake * math.sin(f * 2.1)],
+                                [0, z, CY * (1 - z) + 5 * shake * math.cos(f * 2.7)]])
+                img = cv2.warpAffine(img, M, (W, H))
+            if win is None:  # textes hors des zones couvertes par l'interface TikTok
+                left = total - k
+                if left > 3:
+                    text(img, "CHOISIS TA COULEUR", CX, 260, 78, WHITE, BLACK)
+                    text(img, "Le dernier anneau décide du gagnant", CX, 345, 40, (190, 190, 190), BLACK)
+                else:
+                    pul = 0.75 + 0.25 * math.sin(now * 12)
+                    text(img, "DERNIER ANNEAU !" if left == 1 else f"PLUS QUE {left} ANNEAUX", CX, 290, 84,
+                         mul(WHITE, pul), BLACK)
+            elif f - fend > 0.5 * FPS:
+                u = min(1, (f - fend - 0.5 * FPS) / 12)
+                text(img, TEAMS[win][0], CX, 300, 170, mul(TEAMS[win][1], u), BLACK)
+                text(img, "GAGNE !", CX, 460, 110, mul(WHITE, u), BLACK)
+                if f - fend > 1.2 * FPS:
+                    text(img, "Tu avais choisi qui ?", CX, 1400, 62, WHITE, BLACK)
+            yield finish(img, 0.45 + 0.35 * flash + 0.25 * max(0, shake - 1.6))
+        else:
+            yield None
+        f += 1
+
+
 # ---------- 2. multiplication : chaque balle échappée en crée trois ----------
 def multiplication(ev, draw, seed=2, cap=220, born=3, ga=0.40, spin=2.3, rot=3.6):
     rng = np.random.default_rng(seed)
@@ -664,7 +873,7 @@ def croissance(ev, draw, seed=2, grow=7.0):
         f += 1
 
 
-VIDEOS = {"evasion": evasion, "multiplication": multiplication, "orbites": orbites, "elise": elise,
+VIDEOS = {"duel": duel, "evasion": evasion, "multiplication": multiplication, "orbites": orbites, "elise": elise,
           "croissance": croissance}
 
 
@@ -695,8 +904,8 @@ def render(name):
     n = sum(1 for _ in VIDEOS[name](ev, False))
     wav, mp4, lst = OUT / f"{name}.wav", OUT / f"{name}.mp4", OUT / f"{name}.txt"
     mix(ev, n / FPS, name in ("orbites", "elise"), wav)
-    # seule évasion sait dessiner une plage d'images isolée
-    cuts = np.linspace(0, n, 5).astype(int) if name == "evasion" else None
+    # évasion et duel savent dessiner une plage d'images isolée
+    cuts = np.linspace(0, n, 5).astype(int) if name in ("evasion", "duel") else None
     parts = [True] if cuts is None else [range(a, b) for a, b in zip(cuts, cuts[1:])]
     segs = [OUT / f"{name}.{i}.tmp.mp4" for i in range(len(parts))]
     with Pool(len(parts)) as pool:
