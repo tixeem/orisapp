@@ -8,7 +8,7 @@ import { ActivityIndicator, Animated, Easing, Image, Pressable, ScrollView, Styl
 import { GeminiError, generateFiche } from '../../api/gemini';
 import type { CoursSource, GeneratedFiche } from '../../api/types';
 import { Icon, IconName } from '../../components/Icon';
-import { animateLayout, FadeIn, PressScale } from '../../components/motion';
+import { animateLayout, FadeIn, PressScale, Slide } from '../../components/motion';
 import { Button, Card, Chips, Empty, Screen, Segmented, SectionTitle, Txt } from '../../components/ui';
 import { getGrades } from '../../store/cache';
 import { getGeminiKey, loadFiches, saveFiche } from '../../store/cours';
@@ -147,6 +147,7 @@ export default function Cours() {
 
   return (
     <Screen
+      tab="cours"
       title="Oris cours"
       subtitle="Fiches de révision"
       right={key ? (
@@ -164,6 +165,7 @@ export default function Cours() {
         onChange={setTab}
       />
 
+      <Slide id={tab} dir={tab === 'fiches' ? 1 : -1}>
       {tab === 'fiches' ? <History fiches={fiches} onCreate={() => setTab('creer')} />
         : key === undefined ? null
         : !key ? <Setup />
@@ -269,6 +271,7 @@ export default function Cours() {
             </Txt>
           </>
         )}
+      </Slide>
     </Screen>
   );
 }

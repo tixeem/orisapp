@@ -8,7 +8,7 @@ import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../../components/Icon';
 import { Logo } from '../../components/Logo';
-import { spring, tabNav } from '../../components/motion';
+import { spring } from '../../components/motion';
 import { useSession } from '../../store/session';
 import { alpha, colors } from '../../theme';
 
@@ -94,17 +94,12 @@ export default function TabsLayout() {
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg }, animation: 'none' }}
       tabBar={({ state, navigateToTab }) => {
         const index = TABS.findIndex((t) => t.name === state.routes[state.index]?.name);
-        tabNav.index = Math.max(0, index);
         return (
           <TabBar
             index={Math.max(0, index)}
             onSelect={(i) => {
               const route = state.routes.find((r) => r.name === TABS[i].name);
-              if (route && i !== index) {
-                tabNav.dir = i > index ? 1 : -1;
-                tabNav.pending = true;
-                navigateToTab(route.key);
-              }
+              if (route && i !== index) navigateToTab(route.key);
             }}
           />
         );

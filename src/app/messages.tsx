@@ -8,7 +8,7 @@ import { useSession } from '../store/session';
 import { colors, radius, textOn } from '../theme';
 import { MONTHS_SHORT, parseYmd, sameDay } from '../utils/date';
 import { Input } from '../components/KeyboardDone';
-import { animateLayout, FadeIn } from '../components/motion';
+import { animateLayout, FadeIn, Slide } from '../components/motion';
 
 type Filter = 'tous' | 'nonlus' | 'envoyes';
 
@@ -23,10 +23,13 @@ function when(s: string) {
   return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 }
 
+const FILTERS: Filter[] = ['tous', 'nonlus', 'envoyes'];
+
 export default function Messages() {
   const { api, accent } = useSession();
   const { data, error, loading, refreshing, refresh, reload } = useLoader(() => api.messages(), [api]);
   const [filter, setFilter] = useState<Filter>('tous');
+  const [dir, setDir] = useState(1);
   const isSent = filter === 'envoyes';
   const sent = useLoader(() => (isSent ? api.messages('sent') : Promise.resolve(null)), [api, isSent]);
   const [query, setQuery] = useState('');
@@ -79,15 +82,15 @@ export default function Messages() {
       <Segmented<Filter>
         options={[{ value: 'tous', label: 'Reçus' }, { value: 'nonlus', label: 'Non lus', count: unread }, { value: 'envoyes', label: 'Envoyés' }]}
         value={filter}
-        onChange={(f) => { animateLayout(180); setFilter(f); }}
+        onChange={(f) => { setDir(FILTERS.indexOf(f) >= FILTERS.indexOf(filter) ? 1 : -1); setFilter(f); }}
       />
-      <View style={{ marginTop: 16 }}>
+      <Slide id={filter} dir={dir} style={{ marginTop: 16 }}>
         {(isSent ? sent.loading : loading) ? <SkeletonList count={5} /> : (isSent ? sent.error : error) ? (
           <ErrorBox message={(isSent ? sent.error : error)!} onRetry={isSent ? sent.reload : reload} />
         ) : list.length === 0 ? (
           <Empty icon="mail" title={q ? 'Aucun résultat' : isSent ? 'Aucun message envoyé' : 'Aucun message'} text={q ? 'Essaie avec un autre mot.' : undefined} />
         ) : (
-          <FadeIn key={filter}>
+          <FadeIn>
           <Card padded={false}>
             {list.map((m, i) => (
               <View key={m.id}>
@@ -113,7 +116,7 @@ export default function Messages() {
           </Card>
           </FadeIn>
         )}
-      </View>
+      </Slide>
     </Screen>
   );
 }

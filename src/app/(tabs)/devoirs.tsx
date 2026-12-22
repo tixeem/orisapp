@@ -12,6 +12,8 @@ import { addDays, parseYmd, relativeDay, shortDate, startOfWeek, ymd } from '../
 
 type Filter = 'tout' | 'afaire' | 'controles';
 
+const FILTERS: Filter[] = ['tout', 'afaire', 'controles'];
+
 export default function Devoirs() {
   const { api } = useSession();
   const { data, setData, error, loading, refreshing, refresh, reload } = useLoader(() => api.homework(), [api]);
@@ -57,6 +59,7 @@ export default function Devoirs() {
 
   return (
     <Screen
+      tab="devoirs"
       title="Devoirs"
       subtitle={data ? (left ? `${left} à faire cette semaine` : 'Tout est à jour cette semaine') : undefined}
       refreshing={refreshing}
@@ -71,13 +74,13 @@ export default function Devoirs() {
             { value: 'controles', label: 'Contrôles', count: tests },
           ]}
           value={filter}
-          onChange={(f) => { animateLayout(); setFilter(f); }}
+          onChange={(f) => { setDir(FILTERS.indexOf(f) >= FILTERS.indexOf(filter) ? 1 : -1); setFilter(f); }}
         />
       </View>
       {toggleError ? <Txt variant="callout" color={colors.bad} style={{ marginTop: 10 }}>{toggleError}</Txt> : null}
 
       <SwipeArea onPrev={() => changeWeek(addDays(monday, -7))} onNext={() => changeWeek(addDays(monday, 7))}>
-      <Slide id={from} dir={dir} style={{ minHeight: 300 }}>
+      <Slide id={`${from}-${filter}`} dir={dir} style={{ minHeight: 300 }}>
       {loading ? <View style={{ marginTop: 20 }}><SkeletonList count={3} height={80} /></View>
         : error ? <View style={{ marginTop: 20 }}><ErrorBox message={error} onRetry={reload} /></View>
         : byDay.size === 0 ? (

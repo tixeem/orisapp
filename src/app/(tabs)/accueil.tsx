@@ -55,7 +55,7 @@ export default function Accueil() {
   const lastGrades = [...(data?.grades?.grades ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
 
   return (
-    <Screen compactTitle="Accueil" refreshing={refreshing} onRefresh={refresh}>
+    <Screen tab="accueil" compactTitle="Accueil" refreshing={refreshing} onRefresh={refresh}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 22 }}>
         <View style={{ flex: 1 }}>
           <Txt variant="callout" muted>{longDate(today)}</Txt>

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alpha, colors, textOn, hashColor, initials, radius, type, TypeName } from '../theme';
 import { useSession } from '../store/session';
 import { Icon, IconName } from './Icon';
-import { ease, FadeIn, PressScale, spring, useAnimatedNumber, useTabEnter } from './motion';
+import { ease, FadeIn, PressScale, spring, TabName, useAnimatedNumber, useTabEnter } from './motion';
 import { BlurView } from 'expo-blur';
 import { KeyboardBar } from './KeyboardDone';
 import { useFocusEffect } from 'expo-router';
@@ -57,8 +57,10 @@ export function CountUp({ value, format, duration = 900, ...txt }: {
 /* ---------- Mise en page ---------- */
 
 export function Screen({
-  title, subtitle, right, children, refreshing, onRefresh, header = true, onBack, compactTitle,
+  title, subtitle, right, children, refreshing, onRefresh, header = true, onBack, compactTitle, tab,
 }: {
+  /** Nom de l'onglet, pour animer son arrivée. */
+  tab?: TabName;
   /** Titre de la barre réduite, si l'écran n'a pas de grand titre. */
   compactTitle?: string;
   /** Affiche un bouton retour au-dessus du titre. */
@@ -74,7 +76,7 @@ export function Screen({
 }) {
   const insets = useSafeAreaInsets();
   const { accent } = useSession();
-  const enter = useTabEnter();
+  const enter = useTabEnter(tab);
   useFocusEffect(enter.run);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const offsetY = useRef(0);

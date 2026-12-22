@@ -2,9 +2,9 @@
  * Petites briques d'animation basées sur l'API Animated de React Native
  * (pilote natif quand c'est possible, donc fluide même sur de vieux iPhone).
  */
-import { Href, router } from 'expo-router';
+import { Href, router, useNavigation } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo, Animated, Easing, LayoutAnimation, PanResponder, Platform, Pressable, PressableProps, StyleProp, StyleSheet, UIManager, View, ViewStyle,
 } from 'react-native';
@@ -26,6 +26,8 @@ if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.
 export const ease = {
   out: Easing.bezier(0.22, 1, 0.36, 1),
   inOut: Easing.bezier(0.65, 0, 0.35, 1),
+  /** Fondus : départ progressif, pour ne pas apparaître d'un coup. */
+  soft: Easing.bezier(0.4, 0, 0.2, 1),
 };
 export const spring = {
   /** Pastilles, sélections, retours au toucher. */
@@ -112,56 +114,59 @@ export function FadeIn({ children, style, delay = 0, distance = 14 }: {
   );
 }
 
-/**
- * Sens du dernier changement d'onglet (1 = vers la droite, -1 = vers la gauche).
- * La barre d'onglets le renseigne, l'écran qui apparaît le consomme.
- */
-export const tabNav = { dir: 0, pending: false, index: 0 };
+const TABS = ['accueil', 'notes', 'cours', 'devoirs', 'planning'] as const;
+export type TabName = (typeof TABS)[number];
 
-const TAB_ORDER = ['accueil', 'notes', 'cours', 'devoirs', 'planning'];
+/** Dernier onglet affiché : donne le sens du glissement vers le suivant. */
+const lastTab = { index: 0 };
 
-/** Ouvre un onglet depuis un écran (ex. carte de l'accueil) avec le bon sens de glissement. */
-export function goToTab(name: string) {
-  const i = TAB_ORDER.indexOf(name);
-  if (i >= 0 && i !== tabNav.index) {
-    tabNav.dir = i > tabNav.index ? 1 : -1;
-    tabNav.pending = true;
-  }
+/** Ouvre un onglet depuis un écran (ex. carte de l'accueil). */
+export function goToTab(name: TabName) {
   router.navigate(`/${name}` as Href);
 }
 
 /**
- * Glissement de l'écran quand on change d'onglet, dans le sens du mouvement,
- * comme une page qu'on tourne. Renvoie le style animé à poser sur l'écran.
+ * Entrée d'un onglet : fondu + court glissement dans le sens du mouvement.
+ * L'écran repère lui-même qu'on arrive d'un autre onglet : ça marche aussi avec
+ * la barre native d'iOS, qui change d'écran sans passer par notre code.
  */
-export function useTabEnter() {
-  // Écran monté par un changement d'onglet : il part caché pour éviter un flash.
-  const v = useRef(new Animated.Value(tabNav.pending && !reduceMotion ? 0 : 1)).current;
-  const d = useRef(new Animated.Value(tabNav.dir * 34)).current;
-  const run = React.useCallback(() => {
-    if (tabNav.pending) {
-      tabNav.pending = false;
-      if (!reduceMotion) {
-        d.setValue(tabNav.dir * 34);
-        v.setValue(0);
-        Animated.spring(v, { toValue: 1, useNativeDriver: true, stiffness: 260, damping: 28, mass: 0.9 }).start();
-      }
-    } else {
-      v.setValue(1);
+export function useTabEnter(tab?: TabName) {
+  const navigation = useNavigation();
+  const index = tab ? TABS.indexOf(tab) : -1;
+  // Un onglet qui n'a pas encore été montré attend caché, sinon il apparaîtrait d'un coup.
+  const [start] = useState(() => (index >= 0 && index !== lastTab.index && !reduceMotion ? 0 : 1));
+  const [fade] = useState(() => new Animated.Value(start));
+  const [move] = useState(() => new Animated.Value(0));
+  const hidden = useRef(start === 0);
+
+  const run = useCallback(() => {
+    if (index < 0) return;
+    const from = lastTab.index;
+    lastTab.index = index;
+    if (reduceMotion) {
+      fade.setValue(1);
+    } else if (hidden.current || from !== index) {
+      fade.setValue(0);
+      move.setValue(from === index ? 0 : from < index ? 26 : -26);
+      Animated.parallel([
+        Animated.timing(fade, { toValue: 1, duration: 280, easing: ease.soft, useNativeDriver: true }),
+        Animated.timing(move, { toValue: 0, duration: 480, easing: ease.out, useNativeDriver: true }),
+      ]).start();
     }
+    hidden.current = false;
     return () => {
-      // On quitte cet onglet pour un autre : on le cache pour son prochain retour.
-      if (tabNav.pending && !reduceMotion) v.setValue(0);
+      // Caché seulement si on part vers un autre onglet, pas sous une page ouverte par-dessus.
+      const st = navigation.getState();
+      const now = st ? st.routes[st.index ?? 0]?.name : tab;
+      if (now !== tab && !reduceMotion) {
+        hidden.current = true;
+        fade.stopAnimation();
+        fade.setValue(0);
+      }
     };
-  }, [v, d]);
-  const style = {
-    opacity: v,
-    transform: [
-      { translateX: Animated.multiply(v.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), d) },
-      { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.985, 1] }) },
-    ],
-  };
-  return { style, run };
+  }, [index, tab, fade, move, navigation]);
+
+  return { run, style: { opacity: fade, transform: [{ translateX: move }] } };
 }
 
 /** Zone cliquable qui « s'enfonce » légèrement au toucher, avec retour haptique. */
@@ -256,22 +261,29 @@ export function Slide({ id, dir, children, style }: {
   id: string; dir: number; children: React.ReactNode; style?: StyleProp<ViewStyle>;
 }) {
   const v = useRef(new Animated.Value(1)).current;
+  const fade = useRef(new Animated.Value(1)).current;
   const prev = useRef(id);
   const from = useRef(0);
   if (prev.current !== id) {
     prev.current = id;
     from.current = dir >= 0 ? 1 : -1;
-    if (!reduceMotion) v.setValue(0);
+    if (!reduceMotion) {
+      v.setValue(0);
+      fade.setValue(0);
+    }
   }
   useEffect(() => {
     if (reduceMotion) return;
-    Animated.timing(v, { toValue: 1, duration: 380, easing: ease.out, useNativeDriver: true }).start();
-  }, [id, v]);
+    Animated.parallel([
+      Animated.timing(fade, { toValue: 1, duration: 260, easing: ease.soft, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 1, duration: 460, easing: ease.out, useNativeDriver: true }),
+    ]).start();
+  }, [id, v, fade]);
   return (
     <Animated.View
       style={[style, {
-        opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 1] }),
-        transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [from.current * 36, 0] }) }],
+        opacity: fade,
+        transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [from.current * 26, 0] }) }],
       }]}
     >
       {children}

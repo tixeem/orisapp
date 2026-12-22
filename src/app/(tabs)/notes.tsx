@@ -32,7 +32,7 @@ export default function Notes() {
   const diff = res?.general != null && res.classGeneral != null ? res.general - res.classGeneral : null;
 
   return (
-    <Screen title="Notes" refreshing={refreshing} onRefresh={() => { getGrades(api, true).then(() => refresh()); }}>
+    <Screen tab="notes" title="Notes" refreshing={refreshing} onRefresh={() => { getGrades(api, true).then(() => refresh()); }}>
       {loading ? (
         <View style={{ gap: 12 }}>
           <Card style={{ gap: 12 }}><Skeleton width={140} height={12} /><Skeleton width={150} height={44} /><Skeleton height={140} /></Card>

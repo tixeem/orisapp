@@ -45,7 +45,7 @@ export default function Planning() {
   const range = active.length ? `${hm(parseYmd(active[0].start))} – ${hm(parseYmd(active[active.length - 1].end))}` : null;
 
   return (
-    <Screen title="Planning" subtitle={longDate(day)} refreshing={refreshing} onRefresh={refresh}>
+    <Screen tab="planning" title="Planning" subtitle={longDate(day)} refreshing={refreshing} onRefresh={refresh}>
       <WeekBar
         monday={monday}
         onWeek={(m) => setDay(m)}
