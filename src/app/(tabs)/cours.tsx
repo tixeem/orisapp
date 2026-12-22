@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -292,6 +293,15 @@ function SourceBtn({ icon, label, onPress, active, delay }: {
   );
 }
 
+/** Garde l'écran allumé : un iPhone qui se verrouille coupe la connexion. */
+function KeepAwake() {
+  useEffect(() => {
+    activateKeepAwakeAsync('oris-fiche').catch(() => {});
+    return () => { deactivateKeepAwake('oris-fiche').catch(() => {}); };
+  }, []);
+  return null;
+}
+
 /** Attente pendant la rédaction : barre qui avance (sans jamais finir seule) et étape en cours. */
 function Generating({ count, review }: { count: number; review: boolean }) {
   const { accent } = useSession();
@@ -320,6 +330,7 @@ function Generating({ count, review }: { count: number; review: boolean }) {
   }, [fade, steps.length]);
   return (
     <View style={{ paddingVertical: 64, paddingHorizontal: 12 }}>
+      <KeepAwake />
       <Txt variant="headline">Rédaction de ta fiche</Txt>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surface2, marginTop: 14, overflow: 'hidden' }}>
         <Animated.View style={{ height: 6, borderRadius: 3, backgroundColor: accent, width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
@@ -327,7 +338,7 @@ function Generating({ count, review }: { count: number; review: boolean }) {
       <Animated.View style={{ opacity: fade }}>
         <Txt variant="callout" muted style={{ marginTop: 10 }}>{review ? 'Relecture : comparaison avec ton cours' : steps[step]}…</Txt>
       </Animated.View>
-      <Txt variant="caption" color={colors.faint} style={{ marginTop: 22 }}>Oris rédige la fiche, puis la relit. Ça peut prendre une ou deux minutes : reste sur cet écran.</Txt>
+      <Txt variant="caption" color={colors.faint} style={{ marginTop: 22 }}>Oris rédige la fiche, puis la relit. Ça peut prendre une ou deux minutes : reste sur cet écran, sans quitter l'app.</Txt>
     </View>
   );
 }

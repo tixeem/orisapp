@@ -285,14 +285,14 @@ export async function generateFiche(
   }
 
   const models = (await listModels(key)).slice(0, 4);
-  const first = await ask(key, models, [...cours, { text: PROMPT(opts) }], 0.3, 120_000);
+  const first = await ask(key, models, [...cours, { text: PROMPT(opts) }], 0.3, 240_000);
   const draft = normalize(first.json);
   if (opts.level === 'courte' || !volume(draft)) return draft;
 
   onReview?.();
   try {
     // Même modèle que la rédaction : on sait qu'il répond. Un seul essai.
-    const second = await ask(key, [first.model], [...cours, { text: REVIEW(JSON.stringify(first.json)) }], 0.1, 90_000);
+    const second = await ask(key, [first.model], [...cours, { text: REVIEW(JSON.stringify(first.json)) }], 0.1, 180_000);
     return merge(draft, normalize(second.json));
   } catch {
     // La relecture est un plus : sans elle (quota, réseau…), la première version reste bonne à garder.
@@ -300,56 +300,108 @@ export async function generateFiche(
   }
 }
 
+/**
+ * Envoie la demande et lit la réponse au fil de l'eau (« SSE »).
+ * iOS coupe une connexion qui ne reçoit rien pendant 60 s : une longue fiche
+ * attendue d'un bloc échouait donc à tous les coups. Les résumés de réflexion
+ * (`thoughts`) font aussi circuler des données avant le début de la rédaction.
+ */
+async function send(url: string, parts: Json[], temperature: number, thoughts: boolean, signal: AbortSignal) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        responseMimeType: 'application/json', temperature,
+        ...(thoughts ? { thinkingConfig: { includeThoughts: true } } : null),
+      },
+    }),
+    signal,
+  });
+  return { ok: res.ok, status: res.status, raw: await res.text() };
+}
+
+/** Rassemble les morceaux d'une réponse en flux. */
+function readStream(raw: string): { text: string; blocked: boolean; finished: boolean; error: Json | null } {
+  const out = { text: '', blocked: false, finished: false, error: null as Json | null };
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.startsWith('data:')) continue;
+    let j: Json;
+    try {
+      j = JSON.parse(line.slice(5));
+    } catch {
+      continue;
+    }
+    if (j.error) out.error = j;
+    const cand = j.candidates?.[0];
+    for (const part of arr<Json>(cand?.content?.parts)) if (!part.thought && typeof part.text === 'string') out.text += part.text;
+    if (cand?.finishReason) out.finished = true;
+    if (j.promptFeedback?.blockReason || cand?.finishReason === 'SAFETY') out.blocked = true;
+  }
+  return out;
+}
+
+function parseError(raw: string): Json {
+  try {
+    const j = JSON.parse(raw);
+    return Array.isArray(j) ? j[0] : j;
+  } catch {
+    return {};
+  }
+}
+
 /** Pose une question à Gemini et renvoie son JSON, en essayant les modèles l'un après l'autre. */
 async function ask(key: string, models: string[], parts: Json[], temperature: number, timeout: number): Promise<{ json: Json; model: string }> {
   let last: GeminiError | null = null;
+  let cuts = 0;
   // On tente le meilleur modèle, puis les suivants s'il échoue (quota gratuit épuisé, modèle indisponible…).
   for (const model of models) {
-    let res: Response;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeout);
-    try {
-      res = await fetch(`${BASE}/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
-          generationConfig: { responseMimeType: 'application/json', temperature },
-        }),
-        signal: ctrl.signal,
-      });
-    } catch {
-      clearTimeout(timer);
-      if (ctrl.signal.aborted) {
-        last = new GeminiError(408, 'Gemini met trop de temps à répondre. Réessaie avec moins de pages.');
-        continue;
+    const url = `${BASE}/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(key)}`;
+    let thoughts = true;
+    let r: Awaited<ReturnType<typeof send>> | null = null;
+    while (!r) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeout);
+      try {
+        r = await send(url, parts, temperature, thoughts, ctrl.signal);
+        // Ce modèle ne sait pas montrer sa réflexion : on redemande sans.
+        if (r.status === 400 && thoughts && /think|thought/i.test(r.raw)) {
+          thoughts = false;
+          r = null;
+        }
+      } catch {
+        if (ctrl.signal.aborted) {
+          last = new GeminiError(408, 'Gemini met trop de temps à répondre. Réessaie avec moins de pages.');
+          break;
+        }
+        // Coupure réseau : une deuxième chance, puis on prévient.
+        if (++cuts > 1) {
+          throw new GeminiError(-1, "La connexion avec Gemini a été coupée. Garde Oris ouvert pendant la rédaction et réessaie.");
+        }
+        await new Promise((ok) => setTimeout(ok, 1500));
+      } finally {
+        clearTimeout(timer);
       }
-      throw new GeminiError(-1, 'Impossible de joindre Gemini. Vérifie ta connexion.');
     }
-    clearTimeout(timer);
-    const json: Json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      last = toError(res.status, json);
+    if (!r) continue;
+
+    const s = readStream(r.raw);
+    if (!r.ok || s.error) {
+      last = toError(r.ok ? Number(s.error?.error?.code) || 500 : r.status, r.ok ? s.error : parseError(r.raw));
       // Clé refusée ou envoi trop gros : inutile d'essayer un autre modèle.
       if (last.status === 401 || last.status === 413) throw last;
       continue;
     }
-    const cand = json.candidates?.[0];
-    const text = arr<Json>(cand?.content?.parts)
-      .filter((p) => !p.thought && typeof p.text === 'string')
-      .map((p) => p.text)
-      .join('');
-    if (!text) {
-      if (json.promptFeedback?.blockReason || cand?.finishReason === 'SAFETY') {
-        throw new GeminiError(0, 'Gemini a refusé ce contenu. Essaie avec un autre cours.');
-      }
+    if (s.blocked && !s.text) throw new GeminiError(0, 'Gemini a refusé ce contenu. Essaie avec un autre cours.');
+    if (!s.text) {
       last = new GeminiError(0, "Gemini n'a rien répondu. Réessaie.");
       continue;
     }
     try {
-      return { json: parseJson(text), model };
-    } catch (e) {
-      last = e instanceof GeminiError ? e : new GeminiError(0, 'Gemini a renvoyé une fiche incomplète. Réessaie.');
+      return { json: parseJson(s.text), model };
+    } catch {
+      last = new GeminiError(0, s.finished ? 'Gemini a renvoyé une fiche incomplète. Réessaie.' : 'La réponse de Gemini a été coupée. Réessaie.');
     }
   }
   throw last ?? new GeminiError(0, 'Gemini est indisponible.');
