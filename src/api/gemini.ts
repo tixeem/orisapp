@@ -90,81 +90,71 @@ function guide(subject?: string): string {
   return `- Applique le conseil qui correspond à la matière :\n${GUIDES.map(([, t]) => `  · ${t}`).join('\n')}`;
 }
 
-const FORMAT = `{
-  "notions": ["TOUTES les notions du cours, dans l'ordre : c'est ta liste de contrôle, rien ne doit manquer dans la fiche"],
+/**
+ * La fiche est demandée en deux moitiés, écrites en même temps : l'attente est
+ * celle de la plus longue des deux, pas de leur somme.
+ */
+type Half = 'cours' | 'entrainement';
+
+const FORMAT: Record<Half, string> = {
+  cours: `{
   "illisible": ["passage du cours que tu n'as pas pu lire, avec l'endroit (ex. bas de la page 2)"],
   "titre": "titre court du chapitre",
   "matiere": "nom de la matière",
-  "resume": "l'idée générale du chapitre en 2 ou 3 phrases simples, comme si tu l'expliquais à un ami",
+  "resume": "l'idée générale du chapitre en 2 phrases simples, comme si tu l'expliquais à un ami",
   "parties": [{ "titre": "titre de la partie", "points": ["point avec **mot-clé**"], "exemple": "exemple concret ou chaîne vide" }],
   "definitions": [{ "terme": "mot", "definition": "définition simple et exacte", "exemple": "exemple ou chaîne vide" }],
   "tableaux": [{ "titre": "ce qu'on compare", "colonnes": ["", "A", "B"], "lignes": [["critère", "valeur pour A", "valeur pour B"]] }],
   "formules": ["formule ou règle, avec la signification de chaque lettre, son unité et quand l'utiliser"],
   "dates": [{ "date": "date", "evenement": "ce qui s'est passé et pourquoi c'est important" }],
   "methodes": [{ "titre": "Comment …", "etapes": ["étape 1", "étape 2"] }],
+  "a_retenir": ["les choses les plus importantes"]
+}`,
+  entrainement: `{
   "pieges": ["erreur fréquente, puis la bonne façon de faire"],
   "astuces": ["moyen mnémotechnique ou astuce pour retenir"],
-  "a_retenir": ["les choses les plus importantes"],
   "cartes": [{ "question": "question", "reponse": "réponse courte" }],
   "quiz": [{ "question": "question", "choix": ["A", "B", "C", "D"], "bonne": 0, "explication": "pourquoi" }],
   "controle": [{ "question": "question comme au contrôle", "points": 3, "corrige": "réponse rédigée qui aurait tous les points" }]
-}`;
-
-const PROMPT = (opts: Opts) => {
-  const court = opts.level === 'courte';
-  const brevet = /^\s*3/.test(opts.classe ?? '');
-  return `Tu es un excellent professeur${opts.classe ? ` de ${opts.classe}` : ''} en France. À partir du cours fourni (photos, PDF ou texte), tu rédiges une fiche qui permet à un élève de comprendre, de retenir et de réussir son contrôle${brevet ? ' et le brevet' : ''} sans rouvrir son cahier.
-${opts.subject ? `Matière : ${opts.subject}.` : 'Déduis la matière du contenu.'}
-Fiche ${court ? "COURTE : seulement l'essentiel, phrases très brèves" : 'COMPLÈTE : tout le cours, bien expliqué'}.
-
-Travaille dans cet ordre :
-1. Lis tout le cours, y compris les marges, les schémas, les légendes, les encadrés et ce qui est souligné ou en couleur : c'est souvent le plus important.
-2. Liste toutes les notions dans "notions".
-3. Rédige la fiche en vérifiant que ${court ? 'les notions principales sont' : 'chaque notion est'} bien traitée${court ? 's' : ''}.
-
-Fidélité :
-- Les faits, dates, chiffres, noms et formules viennent du cours. Recopie-les exactement et n'invente rien.
-- Tu peux reformuler plus clairement et ajouter un exemple simple quand le cours n'en donne pas.
-- Si un mot ou un passage est illisible, ne devine pas : signale-le dans "illisible".
-
-Qualité :
-- Explique le pourquoi et le comment, pas seulement le quoi. Un point comme "La photosynthèse est importante" est inutile ; écris "**Photosynthèse** : la plante fabrique sa matière organique à partir d'eau et de CO₂, grâce à la **lumière**".
-- Suis l'ordre et le plan du cours. Une partie = une notion. ${court ? '2 à 4 points' : '3 à 7 points'} par partie, chacun court, précis et compréhensible seul.
-- Des mots simples. Tout mot technique utilisé doit être dans "definitions".
-- Ne répète pas la même information dans deux rubriques de cours. "a_retenir" résume les ${court ? '3 à 5' : '4 à 7'} idées à savoir par cœur.
-- Mets en gras 1 à 3 mots-clés par point avec **double astérisque**, uniquement dans les points, les définitions et "a_retenir".
-${guide(opts.subject)}
-
-Tableaux : fais-en un dès que le cours permet de comparer ou de classer (deux régimes, deux temps, types de roches…). 2 à 4 colonnes, 2 à 6 lignes, cellules de quelques mots.
-
-Entraînement :
-- Ne pose des questions que sur ce qui est dans la fiche.
-- ${court ? '6 à 10' : '12 à 20'} cartes variées : définition, explication, application, exemple à reconnaître. Une seule information par carte.
-- ${court ? '4 à 6' : '8 à 12'} questions de quiz, de la plus facile à la plus difficile. 4 choix de même longueur ; les mauvaises réponses reprennent les vraies confusions des élèves. "bonne" est l'index de la bonne réponse, à partir de 0. L'explication dit pourquoi elle est juste.
-- ${court ? '1 ou 2' : '3 à 5'} questions "controle" qui demandent de rédiger, de justifier ou de calculer, comme un vrai professeur. Le corrigé est complet : phrases rédigées ou calcul étape par étape.
-
-Écriture : français correct, au tutoiement, sans emoji. Jamais de LaTeX ni de signe $ : écris les maths en texte (x², √2, 3/4, ×, ≤, →, H₂O).
-Si tout le cours est illisible ou vide, renvoie le titre "Cours illisible" et explique-le dans "resume".
-
-Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour :
-${FORMAT}
-Mets un tableau vide pour une rubrique qui ne s'applique pas à ce cours (par exemple pas de dates en maths).`;
+}`,
 };
 
-/** Deuxième passage : un regard neuf compare la fiche au cours. */
-const REVIEW = (draft: string) => `Tu es un professeur exigeant. Voici une fiche de révision rédigée à partir du cours ci-dessus. Relis-la en la comparant au cours, puis renvoie la version corrigée.
+const PROMPT = (opts: Opts, half: Half) => {
+  const court = opts.level === 'courte';
+  const brevet = /^\s*3/.test(opts.classe ?? '');
+  const task = half === 'cours'
+    ? `tu rédiges une fiche qui permet à un élève de comprendre, de retenir et de réussir son contrôle${brevet ? ' et le brevet' : ''} sans rouvrir son cahier.
+Fiche ${court ? "COURTE : seulement l'essentiel, phrases très brèves" : 'COMPLÈTE : toutes les notions du cours, bien expliquées'}.`
+    : `tu prépares les exercices qui permettent à un élève de vérifier qu'il sait son cours avant le contrôle${brevet ? ' et le brevet' : ''}.`;
+  const rules = half === 'cours'
+    ? `Qualité :
+- Explique le pourquoi et le comment, pas seulement le quoi. Un point comme "La photosynthèse est importante" est inutile ; écris "**Photosynthèse** : la plante fabrique sa matière organique à partir d'eau et de CO₂, grâce à la **lumière**".
+- Suis l'ordre et le plan du cours. Une partie = une notion. ${court ? '2 à 3 points' : '3 à 6 points'} par partie, chacun court, précis et compréhensible seul.
+- Des mots simples. Mets les mots techniques dans "definitions".
+- Va droit au but : ne répète pas la même information dans deux rubriques. "a_retenir" résume les ${court ? '3' : '4 à 6'} idées à savoir par cœur.
+- Mets en gras 1 à 3 mots-clés par point avec **double astérisque**, uniquement dans les points, les définitions et "a_retenir".
+- Fais un tableau quand le cours permet de comparer ou de classer. 2 à 4 colonnes, 2 à 6 lignes, cellules de quelques mots.
+${guide(opts.subject)}`
+    : `Exercices :
+- Ne pose des questions que sur ce qui est dans le cours, en couvrant toutes ses notions.
+- ${court ? '6' : '10 à 14'} cartes variées : définition, explication, application, exemple à reconnaître. Une seule information par carte.
+- ${court ? '4' : '6 à 8'} questions de quiz, de la plus facile à la plus difficile. 4 choix de même longueur ; les mauvaises réponses reprennent les vraies confusions des élèves. "bonne" est l'index de la seule bonne réponse, à partir de 0 : vérifie-le. L'explication tient en une phrase.
+- ${court ? '1 question' : '2 ou 3 questions'} "controle" à rédiger, à justifier ou à calculer, comme un vrai professeur. Corrigé complet mais sans longueur.
+- ${court ? '1 ou 2' : '2 à 4'} pièges et 1 à 3 astuces vraiment utiles.`;
+  return `Tu es un excellent professeur${opts.classe ? ` de ${opts.classe}` : ''} en France. À partir du cours fourni (photos, PDF ou texte), ${task}
+${opts.subject ? `Matière : ${opts.subject}.` : 'Déduis la matière du contenu.'}
 
-Vérifie dans cet ordre :
-1. Erreurs : chaque date, chiffre, nom, formule et définition doit être exactement celui du cours. Corrige, ou retire ce qui n'y est pas.
-2. Oublis : reprends le cours paragraphe par paragraphe et ajoute toute notion absente de la fiche.
-3. Clarté : remplace les points vagues par une explication précise, et retire les répétitions.
-4. Quiz : refais chaque question. "bonne" doit désigner la seule réponse juste. Refais aussi les calculs des corrigés.
-Garde le même niveau de détail, le tutoiement, les **mots-clés** en gras, et aucun LaTeX.
+Lis tout le cours, y compris les marges, les schémas, les encadrés et ce qui est souligné : c'est souvent le plus important.
+Les faits, dates, chiffres, noms et formules viennent du cours : recopie-les exactement et n'invente rien. Tu peux ajouter un exemple simple si le cours n'en donne pas. ${half === 'cours' ? 'Si un passage est illisible, ne devine pas : signale-le dans "illisible".' : 'Ne pose pas de question sur un passage illisible.'}
 
-Fiche à relire :
-${draft}
+${rules}
 
-Réponds UNIQUEMENT avec la fiche complète corrigée, dans le même format JSON (toutes les rubriques, même celles que tu n'as pas changées).`;
+Écriture : français correct, au tutoiement, sans emoji. Jamais de LaTeX ni de signe $ : écris les maths en texte (x², √2, 3/4, ×, ≤, →, H₂O).
+${half === 'cours' ? 'Si tout le cours est illisible ou vide, renvoie le titre "Cours illisible" et explique-le dans "resume".\n' : ''}
+Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour :
+${FORMAT[half]}
+Mets un tableau vide pour une rubrique qui ne s'applique pas à ce cours.`;
+};
 
 function parseJson(text: string): Json {
   const clean = text.replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '').trim();
@@ -250,27 +240,10 @@ function normalize(j: Json): Draft {
   };
 }
 
-const volume = (f: Draft) => f.sections.reduce((n, x) => n + x.points.length, 0);
-
-/** Garde la version relue, sauf si elle a perdu du contenu en route. */
-function merge(draft: Draft, checked: Draft): Draft {
-  if (volume(checked) < volume(draft) * 0.7) return draft;
-  const out = { ...checked };
-  // Une rubrique entière vidée ressemble plus à un oubli qu'à une correction.
-  if (!out.cards.length) out.cards = draft.cards;
-  if (!out.quiz?.length) out.quiz = draft.quiz;
-  if (!out.exam?.length) out.exam = draft.exam;
-  if (!out.definitions.length) out.definitions = draft.definitions;
-  if (!out.keyPoints.length) out.keyPoints = draft.keyPoints;
-  out.unclear = [...new Set([...(draft.unclear ?? []), ...(checked.unclear ?? [])])];
-  return out;
-}
-
 export async function generateFiche(
   key: string,
   sources: CoursSource[],
   opts: Opts,
-  onReview?: () => void,
 ): Promise<Draft> {
   const cours: Json[] = [];
   for (const s of sources) {
@@ -285,19 +258,20 @@ export async function generateFiche(
   }
 
   const models = (await listModels(key)).slice(0, 4);
-  const first = await ask(key, models, [...cours, { text: PROMPT(opts) }], 0.3, 240_000);
-  const draft = normalize(first.json);
-  if (opts.level === 'courte' || !volume(draft)) return draft;
+  const half = (h: Half) => ask(key, models, [...cours, { text: PROMPT(opts, h) }], 0.3, 120_000);
+  const [lesson, training] = await Promise.all([
+    half('cours'),
+    // Sans exercices, la fiche reste utile : on ne perd pas tout pour une moitié.
+    half('entrainement').catch(() => ({})),
+  ]);
+  return normalize({ ...training, ...lesson });
+}
 
-  onReview?.();
-  try {
-    // Même modèle que la rédaction : on sait qu'il répond. Un seul essai.
-    const second = await ask(key, [first.model], [...cours, { text: REVIEW(JSON.stringify(first.json)) }], 0.1, 180_000);
-    return merge(draft, normalize(second.json));
-  } catch {
-    // La relecture est un plus : sans elle (quota, réseau…), la première version reste bonne à garder.
-    return draft;
-  }
+/** Réflexion réduite : recopier et organiser un cours n'en demande pas beaucoup, et c'est ce qui prend le plus de temps. */
+function thinking(model: string): Json {
+  return version(model) >= 3
+    ? { includeThoughts: true, thinkingLevel: 'low' }
+    : { includeThoughts: true, thinkingBudget: 1024 };
 }
 
 /**
@@ -306,7 +280,7 @@ export async function generateFiche(
  * attendue d'un bloc échouait donc à tous les coups. Les résumés de réflexion
  * (`thoughts`) font aussi circuler des données avant le début de la rédaction.
  */
-async function send(url: string, parts: Json[], temperature: number, thoughts: boolean, signal: AbortSignal) {
+async function send(url: string, parts: Json[], temperature: number, think: Json | null, signal: AbortSignal) {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -314,7 +288,7 @@ async function send(url: string, parts: Json[], temperature: number, thoughts: b
       contents: [{ role: 'user', parts }],
       generationConfig: {
         responseMimeType: 'application/json', temperature,
-        ...(thoughts ? { thinkingConfig: { includeThoughts: true } } : null),
+        ...(think ? { thinkingConfig: think } : null),
       },
     }),
     signal,
@@ -352,22 +326,22 @@ function parseError(raw: string): Json {
 }
 
 /** Pose une question à Gemini et renvoie son JSON, en essayant les modèles l'un après l'autre. */
-async function ask(key: string, models: string[], parts: Json[], temperature: number, timeout: number): Promise<{ json: Json; model: string }> {
+async function ask(key: string, models: string[], parts: Json[], temperature: number, timeout: number): Promise<Json> {
   let last: GeminiError | null = null;
   let cuts = 0;
   // On tente le meilleur modèle, puis les suivants s'il échoue (quota gratuit épuisé, modèle indisponible…).
   for (const model of models) {
     const url = `${BASE}/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(key)}`;
-    let thoughts = true;
+    let think: Json | null = thinking(model);
     let r: Awaited<ReturnType<typeof send>> | null = null;
     while (!r) {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeout);
       try {
-        r = await send(url, parts, temperature, thoughts, ctrl.signal);
-        // Ce modèle ne sait pas montrer sa réflexion : on redemande sans.
-        if (r.status === 400 && thoughts && /think|thought/i.test(r.raw)) {
-          thoughts = false;
+        r = await send(url, parts, temperature, think, ctrl.signal);
+        // Ce modèle ne sait pas régler sa réflexion : on redemande sans.
+        if (r.status === 400 && think && /think|thought/i.test(r.raw)) {
+          think = null;
           r = null;
         }
       } catch {
@@ -399,7 +373,7 @@ async function ask(key: string, models: string[], parts: Json[], temperature: nu
       continue;
     }
     try {
-      return { json: parseJson(s.text), model };
+      return parseJson(s.text);
     } catch {
       last = new GeminiError(0, s.finished ? 'Gemini a renvoyé une fiche incomplète. Réessaie.' : 'La réponse de Gemini a été coupée. Réessaie.');
     }
