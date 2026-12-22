@@ -90,7 +90,9 @@ export function ficheToText(f: GeneratedFiche): string {
   if (f.tips?.length) out.push('ASTUCES', ...f.tips.map((x) => `→ ${x}`), '');
   if (f.formulas.length) out.push('FORMULES', ...f.formulas.map((x) => `• ${x}`), '');
   if (f.dates.length) out.push('DATES', ...f.dates.map((d) => `${d.date} : ${d.event}`), '');
+  for (const t of f.tables ?? []) out.push(t.title.toUpperCase(), ...[t.columns, ...t.rows].map((r) => r.join(' | ')), '');
   if (f.keyPoints.length) out.push('À RETENIR', ...f.keyPoints.map((p) => `★ ${p}`), '');
+  if (f.exam?.length) out.push('COMME AU CONTRÔLE', ...f.exam.flatMap((x, i) => [`${i + 1}. ${x.q}`, `   Corrigé : ${x.answer}`]), '');
   out.push('Rédigée avec Oris cours');
   // Le gras **…** n'a pas de sens dans un texte partagé.
   return out.join('\n').replace(/\*\*(.+?)\*\*/g, '$1');

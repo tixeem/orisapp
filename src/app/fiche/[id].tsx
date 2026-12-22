@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import React, { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import type { GeneratedFiche } from '../../api/types';
 import { Icon, IconName } from '../../components/Icon';
 import { animateLayout, FadeIn } from '../../components/motion';
@@ -101,11 +101,25 @@ export default function FicheScreen() {
                 </Txt>
               </FadeIn>
 
+              {f.unclear?.length ? (
+                <FadeIn delay={d()}>
+                  <View style={[s.unclear, { backgroundColor: alpha(colors.warn, 0.1) }]}>
+                    <Icon name="eye" size={16} color={colors.warn} />
+                    <View style={{ flex: 1 }}>
+                      <Txt variant="callout" weight="600" color={colors.warn}>À vérifier dans ton cahier</Txt>
+                      {f.unclear.map((x, i) => (
+                        <Txt key={i} variant="callout" muted style={{ marginTop: 3, lineHeight: 20 }}>{x}</Txt>
+                      ))}
+                    </View>
+                  </View>
+                </FadeIn>
+              ) : null}
+
               {/* Actions */}
               {f.cards.length ? (
                 <FadeIn delay={d()}>
                   <Button
-                    label={`Réviser · ${f.cards.length} cartes`}
+                    label={`Réviser · ${f.cards.length} carte${f.cards.length > 1 ? 's' : ''}`}
                     icon="cards"
                     onPress={() => {
                       setDeck(f.title, [...f.cards].sort(() => Math.random() - 0.5));
@@ -126,6 +140,24 @@ export default function FicheScreen() {
                 </FadeIn>
               ) : null}
 
+              {/* À retenir */}
+              {f.keyPoints.length ? (
+                <FadeIn delay={d()}>
+                  <View style={[s.keyBox, { borderColor: alpha(colors.warn, 0.35), backgroundColor: alpha(colors.warn, 0.07) }]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                      <Icon name="target" size={16} color={colors.warn} />
+                      <Txt variant="overline" color={colors.warn}>À retenir absolument</Txt>
+                    </View>
+                    {f.keyPoints.map((p, i) => (
+                      <View key={i} style={s.point}>
+                        <Txt variant="body" weight="700" color={colors.warn} style={{ width: 20 }}>{i + 1}.</Txt>
+                        <Rich text={p} color={colors.warn} style={{ flex: 1 }} />
+                      </View>
+                    ))}
+                  </View>
+                </FadeIn>
+              ) : null}
+
               {/* Parties du cours */}
               {f.sections.map((sec, si) => (
                 <Section key={`${sec.title}${si}`} title={sec.title || `Partie ${si + 1}`} delay={d()} number={si + 1} color={color}>
@@ -136,6 +168,13 @@ export default function FicheScreen() {
                     </View>
                   ))}
                   {sec.example ? <Example text={sec.example} color={color} /> : null}
+                </Section>
+              ))}
+
+              {/* Tableaux */}
+              {(f.tables ?? []).map((t, i) => (
+                <Section key={`t${i}`} title={t.title || 'Tableau'} icon="list" delay={d()} color={color}>
+                  <Table columns={t.columns} rows={t.rows} color={color} />
                 </Section>
               ))}
 
@@ -229,30 +268,15 @@ export default function FicheScreen() {
                 </Section>
               ) : null}
 
-              {/* À retenir */}
-              {f.keyPoints.length ? (
-                <FadeIn delay={d()}>
-                  <View style={[s.keyBox, { borderColor: alpha(colors.warn, 0.35), backgroundColor: alpha(colors.warn, 0.07) }]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                      <Icon name="target" size={16} color={colors.warn} />
-                      <Txt variant="overline" color={colors.warn}>À retenir absolument</Txt>
-                    </View>
-                    {f.keyPoints.map((p, i) => (
-                      <View key={i} style={s.point}>
-                        <Txt variant="body" weight="700" color={colors.warn} style={{ width: 20 }}>{i + 1}.</Txt>
-                        <Rich text={p} color={colors.warn} style={{ flex: 1 }} />
-                      </View>
-                    ))}
-                  </View>
-                </FadeIn>
-              ) : null}
+              {/* Questions rédigées */}
+              {f.exam?.length ? <ExamBlock exam={f.exam} color={color} delay={d()} /> : null}
 
               {/* Quiz */}
               {f.quiz?.length ? <QuizBlock quiz={f.quiz} color={color} delay={d()} /> : null}
 
               <View style={{ marginTop: 22, alignItems: 'center' }}>
                 <Txt variant="caption" color={colors.faint} style={{ fontWeight: '400', textAlign: 'center' }}>
-                  Rédigée par Gemini à partir de ton cours. Vérifie-la avec ton cours.
+                  Rédigée par Gemini à partir de ton cours. Il peut se tromper : garde ton cahier à côté.
                 </Txt>
               </View>
             </>
@@ -292,6 +316,66 @@ function Example({ text, color }: { text: string; color: string }) {
       <Txt variant="caption" weight="700" color={colors.muted} style={{ marginBottom: 2 }}>Exemple</Txt>
       <Txt variant="callout" style={{ fontStyle: 'italic', lineHeight: 21 }}>{text}</Txt>
     </View>
+  );
+}
+
+/** Tableau : il tient dans la carte si possible ; sinon (4 colonnes, mots longs) il défile sur le côté. */
+function Table({ columns, rows, color }: { columns: string[]; rows: string[][]; color: string }) {
+  // Largeur qu'il faut pour ne jamais couper un mot en deux.
+  const longest = Math.max(...[columns, ...rows].flat().flatMap((c) => c.split(/\s+/)).map((w) => w.length));
+  const need = Math.min(200, Math.max(112, longest * 8.2 + 18));
+  const wide = columns.length > 3 || need > 318 / columns.length + 8;
+  const cell = wide ? { width: need } : { flex: 1, minWidth: 0 };
+  const grid = (
+    <View style={[s.table, wide ? null : { alignSelf: 'stretch' }]}>
+      <View style={[s.tr, { backgroundColor: alpha(color, 0.16) }]}>
+        {columns.map((c, i) => (
+          <Txt key={i} variant="caption" weight="700" color={color} style={[s.td, cell]}>{c}</Txt>
+        ))}
+      </View>
+      {rows.map((r, ri) => (
+        <View key={ri} style={[s.tr, s.trLine]}>
+          {r.map((c, i) => (
+            <Txt key={i} variant="callout" weight={i ? '400' : '600'} style={[s.td, cell, { lineHeight: 19, fontSize: 14 }]}>{c}</Txt>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+  return wide ? <ScrollView horizontal showsHorizontalScrollIndicator={false}>{grid}</ScrollView> : grid;
+}
+
+/** Questions à rédiger : on cherche d'abord, puis on ouvre le corrigé. */
+function ExamBlock({ exam, color, delay }: { exam: NonNullable<GeneratedFiche['exam']>; color: string; delay: number }) {
+  const [open, setOpen] = useState<Record<number, boolean>>({});
+  return (
+    <FadeIn delay={delay}>
+      <Txt variant="title" style={{ marginTop: 26 }}>Comme au contrôle</Txt>
+      <Txt variant="callout" muted style={{ marginTop: 3 }}>Réponds sur une feuille, puis compare avec le corrigé.</Txt>
+      {exam.map((x, i) => (
+        <Card key={i} style={{ marginTop: 12 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Txt variant="caption" weight="700" color={color}>Exercice {i + 1}</Txt>
+            {x.points ? <Txt variant="caption" muted num>{x.points} {x.points > 1 ? 'points' : 'point'}</Txt> : null}
+          </View>
+          <Txt variant="headline" style={{ marginTop: 4, lineHeight: 22 }}>{x.q}</Txt>
+          {open[i] ? (
+            <View style={[s.example, { borderLeftColor: colors.good, marginTop: 12 }]}>
+              <Txt variant="caption" weight="700" color={colors.good} style={{ marginBottom: 3 }}>Corrigé</Txt>
+              <Rich text={x.answer} variant="callout" />
+            </View>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => { animateLayout(240); setOpen({ ...open, [i]: !open[i] }); }}
+            hitSlop={8}
+            style={({ pressed }) => ({ alignSelf: 'flex-start', marginTop: 12, opacity: pressed ? 0.6 : 1 })}
+          >
+            <Txt variant="callout" weight="600" color={color}>{open[i] ? 'Masquer le corrigé' : 'Voir le corrigé'}</Txt>
+          </Pressable>
+        </Card>
+      ))}
+    </FadeIn>
   );
 }
 
@@ -376,6 +460,11 @@ function QuizBlock({ quiz, color, delay }: { quiz: Quiz[]; color: string; delay:
 
 const s = StyleSheet.create({
   summary: { marginTop: 18, padding: 14, borderLeftWidth: 3, borderRadius: radius.md },
+  unclear: { flexDirection: 'row', gap: 10, marginTop: 16, padding: 14, borderRadius: radius.md },
+  table: { borderRadius: 10, overflow: 'hidden', backgroundColor: colors.surface2, marginTop: 4 },
+  tr: { flexDirection: 'row' },
+  trLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.surface3 },
+  td: { paddingHorizontal: 8, paddingVertical: 9 },
   point: { flexDirection: 'row', gap: 10, paddingVertical: 5, alignItems: 'flex-start' },
   dot: { width: 6, height: 6, borderRadius: 3, marginTop: 9 },
   num: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },

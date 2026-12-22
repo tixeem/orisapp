@@ -131,4 +131,10 @@ export type GeneratedFiche = {
   tips?: string[];
   /** Quiz à choix multiples (index de la bonne réponse). */
   quiz?: { q: string; choices: string[]; answer: number; why: string }[];
+  /** Tableaux de comparaison ou de synthèse. */
+  tables?: { title: string; columns: string[]; rows: string[][] }[];
+  /** Questions comme au contrôle, avec un corrigé rédigé. */
+  exam?: { q: string; points?: number; answer: string }[];
+  /** Passages du cours que Gemini n'a pas réussi à lire. */
+  unclear?: string[];
 };

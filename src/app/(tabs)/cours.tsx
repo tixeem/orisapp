@@ -22,7 +22,7 @@ type Level = 'courte' | 'complete';
 
 const MAX_BYTES = 15 * 1024 * 1024;
 /** Côté le plus long d'une photo envoyée à Gemini : assez pour lire un cahier, sans dépasser la taille maximale d'envoi. */
-const MAX_SIDE = 1600;
+const MAX_SIDE = 2000;
 
 /**
  * Réduit la photo et la convertit en JPEG (les photos d'iPhone sont souvent en HEIC
@@ -52,6 +52,7 @@ export default function Cours() {
   const [subject, setSubject] = useState('');
   const [level, setLevel] = useState<Level>('complete');
   const [busy, setBusy] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -120,11 +121,12 @@ export default function Cours() {
   async function create() {
     if (!key || !student || !ready) return;
     setBusy(true);
+    setReviewing(false);
     setError(null);
     try {
       const all: CoursSource[] = [...files, ...(text.trim() ? [{ kind: 'text' as const, text: text.trim() }] : [])];
       const kinds = new Set(all.map((s) => (s.kind === 'image' ? 'photo' : s.kind === 'pdf' ? 'pdf' : 'texte')));
-      const r = await generateFiche(key, all, { subject: subject || undefined, level, classe: student.classe });
+      const r = await generateFiche(key, all, { subject: subject || undefined, level, classe: student.classe }, () => setReviewing(true));
       const fiche: GeneratedFiche = {
         ...r,
         subject: subject || r.subject,
@@ -169,7 +171,7 @@ export default function Cours() {
       {tab === 'fiches' ? <History fiches={fiches} onCreate={() => setTab('creer')} />
         : key === undefined ? null
         : !key ? <Setup />
-        : busy ? <Generating count={files.length} />
+        : busy ? <Generating count={files.length} review={reviewing} />
         : (
           <>
             <SectionTitle>Ton cours</SectionTitle>
@@ -291,21 +293,23 @@ function SourceBtn({ icon, label, onPress, active, delay }: {
 }
 
 /** Attente pendant la rédaction : barre qui avance (sans jamais finir seule) et étape en cours. */
-function Generating({ count }: { count: number }) {
+function Generating({ count, review }: { count: number; review: boolean }) {
   const { accent } = useSession();
   const steps = [
     count > 1 ? `Lecture de tes ${count} documents` : 'Lecture de ton cours',
     'Repérage des notions importantes',
     'Rédaction des parties',
     'Écriture des définitions',
-    'Création des cartes de révision',
+    'Création des cartes, du quiz et des questions de contrôle',
   ];
   const [step, setStep] = useState(0);
   const bar = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     // Rapide au début puis de plus en plus lent : la barre reste crédible même si Gemini met du temps.
-    Animated.timing(bar, { toValue: 0.92, duration: 28000, easing: Easing.out(Easing.exp), useNativeDriver: false }).start();
+    Animated.timing(bar, { toValue: review ? 0.96 : 0.68, duration: review ? 30000 : 40000, easing: Easing.out(Easing.exp), useNativeDriver: false }).start();
+  }, [bar, review]);
+  useEffect(() => {
     const t = setInterval(() => {
       Animated.timing(fade, { toValue: 0, duration: 150, useNativeDriver: true }).start(() => {
         setStep((s) => Math.min(s + 1, steps.length - 1));
@@ -313,7 +317,7 @@ function Generating({ count }: { count: number }) {
       });
     }, 4000);
     return () => clearInterval(t);
-  }, [bar, fade, steps.length]);
+  }, [fade, steps.length]);
   return (
     <View style={{ paddingVertical: 64, paddingHorizontal: 12 }}>
       <Txt variant="headline">Rédaction de ta fiche</Txt>
@@ -321,9 +325,9 @@ function Generating({ count }: { count: number }) {
         <Animated.View style={{ height: 6, borderRadius: 3, backgroundColor: accent, width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
       </View>
       <Animated.View style={{ opacity: fade }}>
-        <Txt variant="callout" muted style={{ marginTop: 10 }}>{steps[step]}…</Txt>
+        <Txt variant="callout" muted style={{ marginTop: 10 }}>{review ? 'Relecture : comparaison avec ton cours' : steps[step]}…</Txt>
       </Animated.View>
-      <Txt variant="caption" color={colors.faint} style={{ marginTop: 22 }}>En général entre 10 et 30 secondes. Tu peux rester sur cet écran.</Txt>
+      <Txt variant="caption" color={colors.faint} style={{ marginTop: 22 }}>Oris rédige la fiche, puis la relit. Ça peut prendre une ou deux minutes : reste sur cet écran.</Txt>
     </View>
   );
 }
@@ -340,8 +344,8 @@ function Setup() {
       <Card padded={false} style={{ marginTop: 20 }}>
         {[
           ['camera', 'Photo, PDF ou texte', 'Ton cahier en photo, un PDF ou le texte de la leçon.'],
-          ['list', 'Une fiche structurée', 'Résumé, parties, définitions, formules, dates.'],
-          ['cards', 'Des cartes de révision', 'Pour vérifier ce que tu sais.'],
+          ['list', 'Une fiche structurée', 'Résumé, parties, définitions, tableaux, méthodes.'],
+          ['cards', 'De quoi réviser', 'Cartes, quiz et questions de contrôle corrigées.'],
           ['clock', 'Un historique', 'Toutes tes fiches restent dans « Mes fiches ».'],
         ].map(([icon, title, text], i) => (
           <View key={title}>
