@@ -5,6 +5,7 @@ python generate.py [evasion|multiplication|orbites|elise|croissance ...] [--sim]
 """
 import colorsys, math, subprocess, sys, wave
 from functools import lru_cache
+from multiprocessing import Pool
 from pathlib import Path
 
 import cv2
@@ -153,7 +154,7 @@ def mix(events, dur, loop, path):
     n = int(round(dur * SR))
     buf = np.zeros((n + 4 * SR, 2))
     for t, m, v, pan in events:
-        s = shatter(rng) if m == "shatter" else piano(m[1]) if isinstance(m, tuple) else tone(m)
+        s = m if isinstance(m, np.ndarray) else shatter(rng) if m == "shatter" else piano(m[1]) if isinstance(m, tuple) else tone(m)
         i = int(t * SR)
         s = s[:max(0, len(buf) - i)]
         th = (np.clip(pan, -1, 1) * 0.7 + 1) * np.pi / 4
@@ -179,79 +180,208 @@ def mix(events, dur, loop, path):
         w.writeframes((out * 32767).astype("<i2").tobytes())
 
 
+# ---------- bruitages d'évasion ----------
+def _t(d):
+    return np.arange(int(d * SR)) / SR
+
+
+def sweep(f0, f1, k, d):
+    """sinus qui glisse de f0 à f1"""
+    t = _t(d)
+    return np.sin(2 * np.pi * (f1 * t + (f0 - f1) * (1 - np.exp(-t * k)) / k)), t
+
+
+@lru_cache(None)
+def s_bounce(midi):
+    """bille sur bois : note de kalimba + clic + petit corps grave"""
+    f = 440 * 2 ** ((midi - 69) / 12)
+    t = _t(1.1)
+    x = np.sin(2 * np.pi * f * t) * np.exp(-t * 6) + 0.3 * np.sin(2 * np.pi * f * 2 * t) * np.exp(-t * 11)
+    x += 0.22 * np.sin(2 * np.pi * f * 5.4 * t) * np.exp(-t * 45)
+    b, _ = sweep(260, 95, 60, 1.1)
+    return (x + 0.7 * b * np.exp(-t * 32)) * np.minimum(1, t / 0.0015) * np.minimum(1, (1.1 - t) / 0.05)
+
+
+@lru_cache(None)
+def s_glass(midi, seed, n=26, d=1.0, spread=0.16):
+    """pluie d'éclats de verre accordés sur la gamme"""
+    r = np.random.default_rng(seed)
+    t, x = _t(d), np.zeros(int(d * SR))
+    for _ in range(n):
+        f = 440 * 2 ** ((midi - 69 + 12 * r.integers(2, 4) + PENTA[r.integers(5)] + r.normal(0, 0.12)) / 12)
+        while f > 9000:
+            f /= 2
+        i = int(min(r.exponential(spread), d * 0.7) * SR)
+        u = t[:len(t) - i]
+        x[i:] += r.uniform(0.3, 1) * math.exp(-i / SR * 3) * np.sin(2 * np.pi * f * u) * np.exp(-u * r.uniform(14, 34)) * np.minimum(1, u / 0.001)
+    return x / math.sqrt(n) * np.minimum(1, (d - t) / 0.1)
+
+
+@lru_cache(None)
+def s_pop(midi):
+    """« pop » de bulle + coup de grosse caisse"""
+    f = 440 * 2 ** ((midi - 69) / 12)
+    x, t = sweep(f * 0.55, f * 1.5, 45, 0.5)
+    k, _ = sweep(170, 48, 32, 0.5)
+    crack = np.random.default_rng(midi).normal(0, 1, len(t)) * np.exp(-t * 170)
+    return (0.55 * x * np.exp(-t * 26) + 1.0 * k * np.exp(-t * 11) + 0.16 * crack) * np.minimum(1, t / 0.0015) * np.minimum(1, (0.5 - t) / 0.05)
+
+
+def s_riser(d=1.3):
+    """aspiration juste avant le dernier anneau"""
+    t = _t(d)
+    n = np.random.default_rng(4).normal(0, 1, len(t))
+    n = n - np.convolve(n, np.ones(24) / 24, "same")
+    f = np.sin(2 * np.pi * np.cumsum(220 * 2 ** (2 * t / d)) / SR)
+    return (0.3 * n + 0.22 * f) * (t / d) ** 3 * np.minimum(1, (d - t) / 0.01)
+
+
+def s_boom():
+    x, t = sweep(130, 34, 9, 2.4)
+    n = np.convolve(np.random.default_rng(5).normal(0, 1, len(t)), np.ones(10) / 10, "same")
+    return (1.5 * x * np.exp(-t * 2.2) + 0.9 * n * np.exp(-t * 5)) * np.minimum(1, t / 0.002) * np.minimum(1, (2.4 - t) / 0.3)
+
+
 # ---------- 1. évasion : la balle casse les anneaux un par un ----------
-def evasion(ev, draw, seed=5, total=26):
+def evasion(ev, draw, seed=49, total=50, ga=0.62, twist=0.36):
+    """draw : False, True ou un range d'images à dessiner (rendu parallèle)"""
     rng = np.random.default_rng(seed)
     fx = Particles(rng)
-    R0, GAP, r, G, SUB = 205, 26, 15, 900, 8
-    GA = 0.62  # demi-ouverture
+    R0, GAP, r, G, SUB, GA = 205, 17, 16, 900, 8, ga
     rad = R0 + GAP * np.arange(total, dtype=float)
-    rot = 0.35 * np.arange(total) + rng.uniform(0, 6)
+    rot = twist * np.arange(total) + rng.uniform(0, 6)
     a = rng.uniform(0, 6.28)
     p, v = np.array([0.0, 0.0]), 620 * np.array([math.cos(a), math.sin(a)])
     E = 0.5 * v @ v
-    k, f, bounces, trail, flash, end, last = 0, 0, 0, [], 0, None, -1
+    k, f, bounces, trail, end, last = 0, 0, 0, [], None, -1
+    flash, shake, lit, combo, lastb = 0, 0, 0, 0, -9
+    waves, shards, hits = [], [], []  # ondes de choc, éclats d'anneaux, déformations
+    col = lambda i: hue(0.5 + i / total * 0.95, 0.72)
     while end is None or f < end:
+        slow = 1 if end is None else 0.16 + 0.84 * min(1, max(0, (f - fend) / FPS - 0.7) / 1.2)
         for s in range(SUB):
-            dt = 1 / FPS / SUB
-            t = f / FPS + s * dt
-            rad += (R0 + GAP * (np.arange(total) - k) - rad) * dt * 5
+            dt = slow / FPS / SUB
+            t = f / FPS + s / FPS / SUB
+            rad += (R0 + GAP * (np.arange(total) - k) - rad) * dt * 6
             rot += 1.15 * dt
             v[1] += G * dt
             p += v * dt
             if k == total:
                 continue
             d = math.hypot(*p)
-            if d > rad[k] - r:
-                ang = math.atan2(p[1], p[0])
-                off = (ang - rot[k] + math.pi) % (2 * math.pi) - math.pi
-                n = p / d
-                if abs(off) < GA - 0.04:
-                    if d > rad[k]:
-                        c = hue(0.55 + k * 0.035)
-                        fx.ring(rad[k], rot[k] + GA, rot[k] + 2 * math.pi - GA, c, 380)
-                        ev.append((t, penta(k // 2 + 5), 0.9, p[0] / 500))
-                        ev.append((t, penta(k // 2 + 7), 0.6, -p[0] / 500))
-                        ev.append((t, "shatter", 0.5, 0))
-                        k += 1
-                        flash = 1
-                        if k == total:
-                            end = f + int(1.5 * FPS)
-                            fx.spark(CX + p[0], CY + p[1], (255, 255, 255), 250, 900)
-                            for j in range(6):
-                                ev.append((t + j * 0.07, penta(5 + 2 * j), 0.7, j / 3 - 1))
-                else:
-                    if v @ n > 0:
-                        v -= 2 * (v @ n) * n
-                        if t - last > 0.05:
-                            ev.append((t, penta([0, 2, 4, 3, 1, 5][bounces % 6], 57), 0.5, p[0] / 500))
-                            fx.spark(CX + p[0] + n[0] * r, CY + p[1] + n[1] * r, hue(0.55 + k * 0.035), 8)
-                            bounces += 1
-                            last = t
-                    p[:] = n * (rad[k] - r)
-                    sp = math.sqrt(max(2 * (E + G * p[1]), 330 ** 2))
-                    v *= sp / math.hypot(*v)
-        fx.step(1 / FPS)
-        flash *= 0.88
-        trail = (trail + [p.copy()])[-26:]
-        if draw:
+            if d <= rad[k] - r:
+                continue
+            ang = math.atan2(p[1], p[0])
+            off = (ang - rot[k] + math.pi) % (2 * math.pi) - math.pi
+            n = p / d
+            if abs(off) < GA - 0.04:
+                if d <= rad[k]:
+                    continue
+                combo = combo + 1 if t - lastb < 0.45 else 0
+                near = t - lastb < 0.07
+                lastb = t
+                m = penta(min(5 + k // 6 + combo, 19))
+                pan = p[0] / 400
+                ev.append((t, s_pop(m), 0.45 if near else 0.95, 0))
+                ev.append((t, s_bounce(m), 0.4 if near else 0.6, pan))
+                ev.append((t + 0.012, s_glass(penta(5 + k // 10), k % 8), 0.35 if near else 0.6, -pan))
+                c, a0, a1 = col(k), rot[k] + GA, rot[k] + 2 * math.pi - GA
+                fx.ring(rad[k], a0, a1, c, 420, 70)
+                waves.append([rad[k], 1.0, c])
+                m_ = 30
+                w = (a1 - a0) / m_
+                for j in range(m_):
+                    b = a0 + (j + 0.5) * w
+                    sp = rng.uniform(120, 460)
+                    shards.append([rad[k] * math.cos(b), rad[k] * math.sin(b), sp * math.cos(b), sp * math.sin(b),
+                                   b + math.pi / 2, rng.normal(0, 7), w * rad[k] * rng.uniform(0.3, 0.5), 1.0, c])
+                k += 1
+                flash, shake = 1, min(1.6, 1 + 0.15 * combo)
+                if k == total:
+                    fend, end = f, f + int(3.4 * FPS)
+                    shake = 3
+                    b, sp = rng.uniform(0, 6.283, 900), rng.uniform(0.05, 1, 900) ** 0.6 * 2300
+                    for h in range(9):
+                        q = slice(h * 100, h * 100 + 100)
+                        fx.add(np.full(100, CX + p[0]), np.full(100, CY + p[1]), np.cos(b[q]) * sp[q],
+                               np.sin(b[q]) * sp[q], hue(h / 9), 1.6, 9)
+                    waves += [[20.0, 2.2, (255, 255, 255)], [120.0, 1.8, c]]
+                    ev.append((max(0, t - 1.3), s_riser(), 0.7, 0))
+                    ev.append((t, s_boom(), 1.3, 0))
+                    ev.append((t, s_glass(69, 99, 160, 3.0, 0.7), 1.3, 0.4))
+                    ev.append((t, s_glass(64, 98, 160, 3.0, 0.7), 1.3, -0.4))
+                    for j, q in enumerate((45, 57, 64, 69, 73, 76, 81, 88)):  # accord final majeur
+                        ev.append((t + j * 0.055, ("piano", q), 0.75, j / 4 - 1))
+            else:
+                if v @ n > 0:
+                    imp = v @ n
+                    v -= 2 * imp * n
+                    if t - last > 0.05:
+                        m = penta([0, 2, 4, 3, 5, 4, 2, 1][bounces % 8] + min(k // 12, 4), 57)
+                        ev.append((t, s_bounce(m), 0.3 + 0.4 * min(1, imp / 700), p[0] / 400))
+                        fx.spark(CX + p[0] + n[0] * r, CY + p[1] + n[1] * r, col(k), 12, 330)
+                        hits.append([ang, t, 20 * min(1, imp / 600), k])
+                        lit = 1
+                        bounces += 1
+                        last = t
+                p[:] = n * (rad[k] - r)
+                sp = math.sqrt(max(2 * (E + G * p[1]), 330 ** 2))
+                v *= sp / math.hypot(*v)
+        dt = slow / FPS
+        fx.step(dt)
+        for w in waves:
+            w[0] += 1100 * dt
+            w[1] -= 2.6 * dt
+        for h in shards:
+            h[3] += 700 * dt
+            h[0] += h[2] * dt; h[1] += h[3] * dt; h[4] += h[5] * dt; h[7] -= 1.35 * dt
+        now = f / FPS
+        waves = [w for w in waves if w[1] > 0]
+        shards = [h for h in shards if h[7] > 0]
+        hits = [h for h in hits if now - h[1] < 0.7]
+        flash *= 0.87; shake *= 0.84; lit *= 0.88
+        trail = (trail + [p.copy()])[-34:]
+        if draw is True or (draw and f in draw):
             img = np.zeros((H, W, 3), np.uint8)
             if k < total:
-                text(img, str(total - k), CX, CY, 150, mul((255, 255, 255), 0.16 + 0.4 * flash))
+                text(img, str(total - k), CX, CY, int(150 + 26 * flash) // 4 * 4, mul((255, 255, 255), 0.18 + 0.5 * flash))
             for i in range(total - 1, k - 1, -1):
-                al = np.clip((720 - rad[i]) / 220, 0, 1)
-                if al > 0:
-                    arc(img, rad[i], rot[i] + GA, rot[i] + 2 * math.pi - GA,
-                        mul(hue(0.55 + i * 0.035), al), 8)
+                al = float(np.clip((1050 - rad[i]) / 450, 0.12, 1))
+                c = np.array(col(i)) * al
+                if i == k:
+                    c = c + (255 - c) * 0.6 * lit
+                th = np.linspace(rot[i] + GA, rot[i] + 2 * math.pi - GA, max(40, int(rad[i] * 0.7)))
+                q = np.full(len(th), rad[i])
+                for ang, t0, amp, kh in hits:  # l'anneau se déforme et l'onde se propage
+                    u = now - t0 - 0.018 * (i - k)
+                    if u >= 0 and i - k < 14:
+                        z = (th - ang + math.pi) % (2 * math.pi) - math.pi
+                        q = q + amp * 0.84 ** (i - k) * np.exp(-(z / 0.38) ** 2) * math.exp(-u * 8) * math.cos(u * 34)
+                pts = np.stack([CX + q * np.cos(th), CY + q * np.sin(th)], 1)
+                cv2.polylines(img, [np.round(pts * 16).astype(np.int32)], False, tuple(map(float, c)),
+                              9 if i == k else 6, cv2.LINE_AA, 4)
             lay = np.zeros_like(img)
+            for w in waves:
+                if w[0] < 1300:
+                    disc(lay, CX, CY, w[0], mul(w[2], min(1, w[1]) ** 2 * 0.45), 1 + int(7 * min(1, w[1])))
+            for x, y, _, _, an, _, L, l, c in shards:
+                dx, dy = L * math.cos(an), L * math.sin(an)
+                cv2.line(lay, (fp(CX + x - dx), fp(CY + y - dy)), (fp(CX + x + dx), fp(CY + y + dy)),
+                         mul(c, l), 6 if l > 0.4 else 4, cv2.LINE_AA, 4)
             fx.draw(lay)
             for i, q in enumerate(trail):
                 u = i / len(trail)
-                disc(lay, CX + q[0], CY + q[1], r * (0.3 + 0.7 * u), mul(hue(0.55 + k * 0.035), u * 0.7))
+                disc(lay, CX + q[0], CY + q[1], r * (0.25 + 0.75 * u), mul(col(min(k, total - 1)), u * 0.75))
             img = np.maximum(img, lay)
-            disc(img, CX + p[0], CY + p[1], r, (255, 255, 255))
-            fade = 1 if end is None else min(1, (end - f) / 30)
-            yield finish(img, 0.9 + 0.5 * flash) if fade == 1 else cv2.convertScaleAbs(finish(img), alpha=fade)
+            disc(img, CX + p[0], CY + p[1], r + 3 * flash, (255, 255, 255))
+            if shake > 0.03:  # zoom + secousse
+                z = 1 + 0.014 * shake
+                M = np.float32([[z, 0, CX * (1 - z) + 5 * shake * math.sin(f * 2.1)],
+                                [0, z, CY * (1 - z) + 5 * shake * math.cos(f * 2.7)]])
+                img = cv2.warpAffine(img, M, (W, H))
+            o = finish(img, 0.8 + 0.45 * flash + 0.25 * max(0, shake - 1.6))
+            fade = 1 if end is None else min(1, (end - f) / 36)
+            yield o if fade == 1 else cv2.convertScaleAbs(o, alpha=fade)
         else:
             yield None
         f += 1
@@ -538,25 +668,44 @@ VIDEOS = {"evasion": evasion, "multiplication": multiplication, "orbites": orbit
           "croissance": croissance}
 
 
-def render(name):
-    OUT.mkdir(exist_ok=True)
-    ev, n = [], 0
-    raw, wav, mp4 = OUT / f"{name}.tmp.mp4", OUT / f"{name}.wav", OUT / f"{name}.mp4"
-    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
+def encoder(path):
+    return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
         "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-maxrate", "9M", "-bufsize", "18M",
-        "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-        str(raw)], stdin=subprocess.PIPE)
-    for frame in VIDEOS[name](ev, True):
-        ff.stdin.write(frame.tobytes())
-        n += 1
+        "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-maxrate", "14M", "-bufsize", "28M",
+        "-threads", "2", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709",
+        "-color_trc", "bt709", str(path)], stdin=subprocess.PIPE)
+
+
+def segment(job):
+    name, part, path = job
+    ff = encoder(path)
+    for f, frame in enumerate(VIDEOS[name]([], part)):
+        if frame is not None:
+            ff.stdin.write(frame.tobytes())
+        if part is not True and f >= part[-1]:
+            break
     ff.stdin.close()
     if ff.wait():
-        raise SystemExit("ffmpeg a échoué")
+        raise RuntimeError("ffmpeg a échoué")
+
+
+def render(name):
+    OUT.mkdir(exist_ok=True)
+    ev = []
+    n = sum(1 for _ in VIDEOS[name](ev, False))
+    wav, mp4, lst = OUT / f"{name}.wav", OUT / f"{name}.mp4", OUT / f"{name}.txt"
     mix(ev, n / FPS, name in ("orbites", "elise"), wav)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-i", wav, "-c:v", "copy",
+    # seule évasion sait dessiner une plage d'images isolée
+    cuts = np.linspace(0, n, 5).astype(int) if name == "evasion" else None
+    parts = [True] if cuts is None else [range(a, b) for a, b in zip(cuts, cuts[1:])]
+    segs = [OUT / f"{name}.{i}.tmp.mp4" for i in range(len(parts))]
+    with Pool(len(parts)) as pool:
+        pool.map(segment, [(name, p, s) for p, s in zip(parts, segs)], 1)
+    lst.write_text("".join(f"file '{s.name}'\n" for s in segs))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-i", lst, "-i", wav, "-c:v", "copy",
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", mp4], check=True)
-    raw.unlink(); wav.unlink()
+    for x in (*segs, wav, lst):
+        x.unlink()
     print(name, f"{n / FPS:.1f}s", f"{mp4.stat().st_size / 1e6:.1f} Mo", flush=True)
 
 
