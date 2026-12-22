@@ -1,7 +1,7 @@
 """Vidéos satisfaisantes : anneaux + balles (1080x1920, 60 i/s, son synchronisé).
 
 pip install numpy opencv-python-headless pillow   (+ ffmpeg)
-python generate.py [duel|evasion|multiplication|orbites|elise|croissance ...] [--sim]
+python generate.py [chaine|duel|evasion|multiplication|orbites|elise|croissance ...] [--sim]
 """
 import colorsys, math, subprocess, sys, wave
 from functools import lru_cache
@@ -873,7 +873,171 @@ def croissance(ev, draw, seed=2, grow=7.0):
         f += 1
 
 
-VIDEOS = {"duel": duel, "evasion": evasion, "multiplication": multiplication, "orbites": orbites, "elise": elise,
+# ---------- 6. croissance en chaîne : une file de balles, jusqu'à ce que tout soit vide ----------
+def chaine(ev, draw, seed=1, total=8):
+    rng = np.random.default_rng(seed)
+    fx = Particles(rng)
+    R, r0, G, SUB, TOP, WHITE = 440, 26, 1300, 10, -640, (255, 255, 255)
+    grow = np.geomspace(20, 85, total)  # chaque balle grossit plus vite que la précédente
+    base = lambda i: 0.52 + i / total
+    paint, ops, clear = np.zeros((H, W, 3), np.uint8), [], False  # traces : rejouées seulement si on dessine
+    cur, state = 0, "fall"  # fall -> grow -> full -> (burst) fall suivante
+    p, v = np.array([0.0, TOP]), np.array([0.0, 250.0])
+    r, target, E, nb, last, tfull = r0, r0, 0, 0, -1, 0
+    f, end, slide, gate, flash, shake = 0, None, 0.0, 1.0, 0, 0
+    waves, shards, hits, trail = [], [], [], []
+    chaine.fills = fills = []
+    while end is None or f < end:
+        for s in range(SUB):
+            dt = 1 / FPS / SUB
+            t = f / FPS + s * dt
+            if state == "none":
+                break
+            if state == "full":
+                r += (R - 6 - r) * dt * 30
+                p *= 1 - min(1, dt * 30)
+                if t - tfull < 0.22:
+                    continue
+                # éclatement
+                n = 420 if cur < total - 1 else 900
+                a, d = rng.uniform(0, 6.283, n), R * np.sqrt(rng.uniform(0, 1, n))
+                sp = 150 + d * rng.uniform(0.8, 3.2, n)
+                for h in range(6):
+                    q = slice(h * n // 6, (h + 1) * n // 6)
+                    c = hue(base(cur) + (h - 3) * 0.02, 0.35 + 0.1 * h)
+                    fx.add(CX + d[q] * np.cos(a[q]), CY + d[q] * np.sin(a[q]), np.cos(a[q]) * sp[q],
+                           np.sin(a[q]) * sp[q] - 150, c, 1.5, 15)
+                waves += [[R, 1.6, hue(base(cur))], [60.0, 1.3, WHITE]]
+                m = penta(5 + cur)
+                ev.append((t, s_pop(m - 12), 1.3, 0))
+                ev.append((t, s_glass(m, cur, 60, 1.6, 0.3), 0.9, 0.3 * (-1) ** cur))
+                for j, o in enumerate((0, 2, 4)):
+                    ev.append((t + j * 0.04, ("piano", penta(5 + cur + o)), 0.6, j / 2 - 0.5))
+                flash, shake = 1, 1.8
+                ops, clear, trail = [], True, []
+                cur += 1
+                if cur == total:  # plus rien dans la file : l'anneau explose à son tour
+                    state, end, shake = "none", f + int(2.5 * FPS), 3
+                    w = 2 * math.pi / 60
+                    for j in range(60):
+                        b, sp = j * w, rng.uniform(250, 900)
+                        shards.append([R * math.cos(b), R * math.sin(b), sp * math.cos(b), sp * math.sin(b),
+                                       b + math.pi / 2, rng.normal(0, 7), w * R * 0.45, 1.4, WHITE])
+                    ev.append((max(0, t - 1.3), s_riser(), 0.6, 0))
+                    ev.append((t, s_boom(), 1.3, 0))
+                    ev.append((t, s_glass(69, 99, 160, 2.4, 0.6), 1.2, 0))
+                    for j, q in enumerate((45, 57, 64, 69, 73, 76, 81, 88)):
+                        ev.append((t + j * 0.055, ("piano", q), 0.7, j / 4 - 1))
+                    break
+                state, slide = "fall", 1.0
+                p, v = np.array([0.0, TOP]), np.array([0.0, 250.0])
+                r = target = r0
+                nb = 0
+                continue
+            v[1] += G * dt
+            p += v * dt
+            r += (target - r) * dt * 28
+            d = math.hypot(*p)
+            if state == "fall":
+                if d < R - r - 4:
+                    state = "grow"
+                    v[0] = rng.choice([-1, 1]) * rng.uniform(260, 420)
+                    E = 0.5 * v @ v - G * p[1]
+                continue
+            if d > R - r:
+                n = p / d
+                p = n * (R - r)
+                if v @ n > 0:
+                    v -= 2 * (v @ n) * n
+                    sp = math.sqrt(max(2 * (E + G * p[1]), (560 + 45 * cur) ** 2))
+                    v *= sp / math.hypot(*v)
+                    if t - last > 0.05:
+                        last = t
+                        nb += 1
+                        target = min(target + grow[cur], R - 6)
+                        x = (target - r0) / (R - r0)
+                        m = penta(int(cur // 2 + x * 11), 52)
+                        ev.append((t, s_bounce(m), 0.55, p[0] / 400))
+                        ev.append((t, s_bounce(m - 12), 0.5 * x, 0))
+                        fx.spark(CX + n[0] * R, CY + n[1] * R, hue(base(cur), 0.4), 14, 420)
+                        hits.append([math.atan2(n[1], n[0]), t, 10 + 16 * x])
+                        shake = max(shake, 0.9 * x)
+            if r >= R - 14:
+                state, tfull = "full", t
+                fills.append((round(t, 1), nb))
+            if s % 3 == 0:
+                c = hue(base(cur) + 0.05 * math.sin(t * 2.2))
+                ops.append((p[0], p[1], r, c))
+        fx.step(1 / FPS, 1100)
+        dt = 1 / FPS
+        for w in waves:
+            w[0] += 1300 * dt
+            w[1] -= 2.6 * dt
+        for h in shards:
+            h[3] += 700 * dt
+            h[0] += h[2] * dt; h[1] += h[3] * dt; h[4] += h[5] * dt; h[7] -= 1.0 * dt
+        now = f / FPS
+        waves = [w for w in waves if w[1] > 0]
+        shards = [h for h in shards if h[7] > 0]
+        hits = [h for h in hits if now - h[1] < 0.6]
+        flash *= 0.86; shake *= 0.85; slide *= 0.86
+        gate += ((1.0 if state == "fall" else 0.0) - gate) * 0.3
+        trail = (trail + [p.copy()])[-16:]
+        if draw is True or (draw and f in draw):
+            if clear:
+                paint[:] = 0
+                clear = False
+            for x, y, q, c in ops:
+                disc(paint, CX + x, CY + y, q, mul(c, 0.10))
+                disc(paint, CX + x, CY + y, q - 2.5, mul(c, 0.55))
+            ops = []
+            img = paint.copy()
+            lay = np.zeros_like(img)
+            if state == "fall":
+                for j, q in enumerate(trail):
+                    u = j / len(trail)
+                    disc(lay, CX + q[0], CY + q[1], r * u, mul(hue(base(cur)), u * 0.5))
+            for w in waves:
+                if w[0] < 1400:
+                    disc(lay, CX, CY, w[0], mul(w[2], min(1, w[1]) ** 2 * 0.5), 1 + int(9 * min(1, w[1])))
+            for x, y, _, _, an, _, L, l, c in shards:
+                dx, dy = L * math.cos(an), L * math.sin(an)
+                cv2.line(lay, (fp(CX + x - dx), fp(CY + y - dy)), (fp(CX + x + dx), fp(CY + y + dy)),
+                         mul(c, min(1, l)), 9, cv2.LINE_AA, 4)
+            fx.draw(lay)
+            img = np.maximum(img, lay)
+            for i in range(cur + 1, total):  # la file d'attente
+                x, y = CX + (i - cur + slide) * 68, CY + TOP
+                disc(img, x, y, r0, WHITE)
+                disc(img, x, y, r0 - 3.5, mul(hue(base(i)), 0.85))
+            if state != "none":
+                x, y = CX + p[0], CY + p[1]
+                hot = min(1, max(0, (now - tfull) / 0.22)) if state == "full" else 0
+                c = np.array(hue(base(cur) + 0.05 * math.sin(now * 2.2))) * 0.85
+                disc(img, x, y, r, WHITE)
+                disc(img, x, y, r - 4, tuple(map(float, c + (255 - c) * hot * 0.8)))
+                disc(img, x - r * 0.32, y - r * 0.34, r * 0.16, WHITE)
+                g = 0.17 * gate  # l'anneau s'ouvre en haut pour laisser entrer la balle
+                th = np.linspace(-math.pi / 2 + g, 1.5 * math.pi - g, 500)
+                q = np.full(500, R + 6.0)
+                for ang, t0, amp in hits:
+                    u = now - t0
+                    z = (th - ang + math.pi) % (2 * math.pi) - math.pi
+                    q = q + amp * np.exp(-(z / 0.45) ** 2) * math.exp(-u * 8) * math.cos(u * 34)
+                pts = np.stack([CX + q * np.cos(th), CY + q * np.sin(th)], 1)
+                cv2.polylines(img, [np.round(pts * 16).astype(np.int32)], False, (235, 235, 235), 11, cv2.LINE_AA, 4)
+            if shake > 0.03:
+                z = 1 + 0.012 * shake
+                M = np.float32([[z, 0, CX * (1 - z) + 5 * shake * math.sin(f * 2.1)],
+                                [0, z, CY * (1 - z) + 5 * shake * math.cos(f * 2.7)]])
+                img = cv2.warpAffine(img, M, (W, H))
+            yield finish(img, 0.35 + 0.5 * flash)
+        else:
+            yield None
+        f += 1
+
+
+VIDEOS = {"chaine": chaine, "duel": duel, "evasion": evasion, "multiplication": multiplication, "orbites": orbites, "elise": elise,
           "croissance": croissance}
 
 
@@ -904,8 +1068,8 @@ def render(name):
     n = sum(1 for _ in VIDEOS[name](ev, False))
     wav, mp4, lst = OUT / f"{name}.wav", OUT / f"{name}.mp4", OUT / f"{name}.txt"
     mix(ev, n / FPS, name in ("orbites", "elise"), wav)
-    # évasion et duel savent dessiner une plage d'images isolée
-    cuts = np.linspace(0, n, 5).astype(int) if name in ("evasion", "duel") else None
+    # évasion, duel et chaine savent dessiner une plage d'images isolée
+    cuts = np.linspace(0, n, 5).astype(int) if name in ("evasion", "duel", "chaine") else None
     parts = [True] if cuts is None else [range(a, b) for a, b in zip(cuts, cuts[1:])]
     segs = [OUT / f"{name}.{i}.tmp.mp4" for i in range(len(parts))]
     with Pool(len(parts)) as pool:
