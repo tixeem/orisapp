@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 import type { Phase } from '../hooks/useAssistant';
@@ -21,7 +21,7 @@ function lighten(hex: string, k: number): string {
 
 /** Onde qui part de l'anneau et s'efface, quand Oris parle. */
 function Wave({ size, color, delay, on }: { size: number; color: string; delay: number; on: boolean }) {
-  const v = useRef(new Animated.Value(0)).current;
+  const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!on || reduceMotion) return;
     v.setValue(0);
@@ -51,9 +51,9 @@ function Wave({ size, color, delay, on }: { size: number; color: string; delay: 
  * Le cœur gonfle avec ta voix, le satellite accélère quand il réfléchit, des ondes partent quand il parle.
  */
 export function Orb({ size, phase, volume, color }: { size: number; phase: Phase; volume: number; color: string }) {
-  const turn = useRef(new Animated.Value(0)).current;
-  const breath = useRef(new Animated.Value(0)).current;
-  const heart = useRef(new Animated.Value(0)).current;
+  const [turn] = useState(() => new Animated.Value(0));
+  const [breath] = useState(() => new Animated.Value(0));
+  const [heart] = useState(() => new Animated.Value(0));
   const light = lighten(color, 0.55);
 
   useEffect(() => {

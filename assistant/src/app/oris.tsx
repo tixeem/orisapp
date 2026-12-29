@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bubble } from '../components/Bubble';
 import { GlassButton } from '../components/Glass';
 import { Icon } from '../components/Icon';
-import { animateLayout, FadeIn, PressScale } from '../components/motion';
+import { FadeIn, PressScale } from '../components/motion';
 import { Orb, orbLabel } from '../components/Orb';
 import { Input, Txt } from '../components/ui';
 import { Phase, useAssistant } from '../hooks/useAssistant';
@@ -32,11 +32,6 @@ export default function Oris() {
   const orb = empty ? big : Math.min(168, height * 0.21);
 
   const count = messages.length;
-  const wasEmpty = useRef(empty);
-  if (wasEmpty.current !== empty) {
-    wasEmpty.current = empty;
-    animateLayout(380);
-  }
   const toEnd = useCallback(() => list.current?.scrollToEnd({ animated: true }), []);
   useEffect(() => {
     const t = setTimeout(toEnd, 60);

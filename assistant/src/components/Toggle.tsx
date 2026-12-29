@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, Platform, Pressable } from 'react-native';
 import { colors } from '../theme';
 
@@ -13,7 +13,7 @@ export function Toggle({ value, onChange, color, disabled }: {
   color: string;
   disabled?: boolean;
 }) {
-  const v = useRef(new Animated.Value(value ? 1 : 0)).current;
+  const [v] = useState(() => new Animated.Value(value ? 1 : 0));
   useEffect(() => {
     Animated.spring(v, { toValue: value ? 1 : 0, useNativeDriver: false, speed: 22, bounciness: 6 }).start();
   }, [value, v]);

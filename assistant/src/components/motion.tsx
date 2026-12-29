@@ -3,7 +3,7 @@
  * (pilote natif quand c'est possible, donc fluide même sur de vieux iPhone).
  */
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AccessibilityInfo, Animated, Easing, LayoutAnimation, Platform, Pressable, PressableProps, StyleProp, StyleSheet, UIManager, ViewStyle,
 } from 'react-native';
@@ -37,7 +37,7 @@ export function animateLayout(duration = 240) {
 export function FadeIn({ children, style, delay = 0, distance = 10 }: {
   children: React.ReactNode; delay?: number; distance?: number; style?: StyleProp<ViewStyle>;
 }) {
-  const v = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const [v] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
   useEffect(() => {
     if (reduceMotion) return;
     Animated.timing(v, {
@@ -64,7 +64,7 @@ export function FadeIn({ children, style, delay = 0, distance = 10 }: {
 export function PressScale({ children, style, onPress, scaleTo = 0.97, haptic = true, disabled, ...rest }: PressableProps & {
   children: React.ReactNode; style?: StyleProp<ViewStyle>; scaleTo?: number; haptic?: boolean;
 }) {
-  const s = useRef(new Animated.Value(1)).current;
+  const [s] = useState(() => new Animated.Value(1));
   const to = (value: number) =>
     Animated.spring(s, { toValue: value, useNativeDriver: true, speed: 40, bounciness: value === 1 ? 6 : 0 }).start();
   const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>;
@@ -95,7 +95,7 @@ export function PressScale({ children, style, onPress, scaleTo = 0.97, haptic = 
 
 /** Secousse horizontale (mauvais mot de passe…). */
 export function useShake() {
-  const v = useRef(new Animated.Value(0)).current;
+  const [v] = useState(() => new Animated.Value(0));
   const shake = () => {
     if (Platform.OS === 'ios') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     if (reduceMotion) return;
