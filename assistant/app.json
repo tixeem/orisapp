@@ -3,7 +3,7 @@
     "name": "Oris Assistant",
     "slug": "oris-assistant",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "scheme": "orisassistant",
@@ -40,6 +40,14 @@
     "runtimeVersion": {
       "policy": "sdkVersion"
     },
-    "owner": "tixeem"
+    "owner": "tixeem",
+    "extra": {
+      "eas": {
+        "projectId": "73fafe41-c22e-4922-9d03-5935b961e86d"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/73fafe41-c22e-4922-9d03-5935b961e86d"
+    }
   }
 }

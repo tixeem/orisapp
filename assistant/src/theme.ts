@@ -54,6 +54,8 @@ export const type = {
   largeTitle: { fontSize: 34, fontWeight: '700', letterSpacing: 0.3 },
   title: { fontSize: 22, fontWeight: '700', letterSpacing: 0.2 },
   headline: { fontSize: 17, fontWeight: '600', letterSpacing: -0.4 },
+  /** Réponses d'Oris : un peu plus grandes que le reste. */
+  speech: { fontSize: 19, fontWeight: '400', letterSpacing: -0.35, lineHeight: 28 },
   body: { fontSize: 17, fontWeight: '400', letterSpacing: -0.4 },
   callout: { fontSize: 15, fontWeight: '400', letterSpacing: -0.2 },
   caption: { fontSize: 13, fontWeight: '400' },
@@ -69,4 +71,25 @@ export function alpha(hex: string, a: number): string {
     .toString(16)
     .padStart(2, '0');
   return `${hex.slice(0, 7)}${n}`;
+}
+
+/** Décale la teinte d'une couleur #RRGGBB (en degrés) et l'éclaircit (0 à 1). */
+export function shift(hex: string, degrees: number, light = 0): string {
+  const n = parseInt(hex.slice(1, 7), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const l = (max + min) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const H = (((h * 60 + degrees) % 360) + 360) % 360;
+  const L = l + (1 - l) * light;
+  const a = s * Math.min(L, 1 - L);
+  const f = (k: number) => {
+    const x = (k + H / 30) % 12;
+    return Math.round(255 * (L - a * Math.max(-1, Math.min(x - 3, 9 - x, 1)))).toString(16).padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
 }

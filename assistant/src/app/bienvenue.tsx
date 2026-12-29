@@ -20,7 +20,7 @@ export default function Bienvenue() {
       automaticallyAdjustKeyboardInsets
     >
       <View style={{ alignItems: 'center' }}>
-        <Orb size={190} phase="repos" volume={0} color={accent} />
+        <Orb size={190} phase="repos" color={accent} />
       </View>
       <FadeIn>
         <Txt variant="largeTitle" style={{ textAlign: 'center' }}>Je suis Oris</Txt>

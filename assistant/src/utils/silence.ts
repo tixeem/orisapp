@@ -10,7 +10,7 @@ export class SilenceDetector {
   private loud = 0;
   private lastVoice: number | null = null;
 
-  constructor(private pause = 1500, private patience = 8000, private max = 60_000) {}
+  constructor(private pause = 1000, private patience = 8000, private max = 60_000) {}
 
   push(db: number, now: number): Verdict {
     this.start ??= now;
