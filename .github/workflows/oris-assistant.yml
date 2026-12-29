@@ -1,0 +1,55 @@
+# Vérifie Oris Assistant et le publie dans Expo Go, sans PC.
+# Il faut une seule fois ajouter le secret EXPO_TOKEN (Settings > Secrets and variables > Actions).
+name: Oris Assistant
+
+on:
+  push:
+    branches: [claude/oris-assistant]
+    paths:
+      - 'assistant/**'
+      - '.github/workflows/oris-assistant.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oris-assistant
+  cancel-in-progress: true
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: assistant
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Installer
+        run: npm install --no-audit --no-fund
+      - name: Versions compatibles avec Expo
+        run: npx expo install --fix
+        env:
+          CI: 1
+      - name: Types
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx expo lint
+      - name: Fabriquer l'app iPhone
+        run: npx expo export --platform ios
+      - name: Publier dans Expo Go
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::warning::Pas encore publié : ajoute le secret EXPO_TOKEN, puis relance avec « Re-run all jobs »."
+            echo "Le code est bon. Il manque le secret EXPO_TOKEN pour publier dans Expo Go." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npx --yes eas-cli@latest init --force --non-interactive
+          npx --yes eas-cli@latest update:configure --platform ios --non-interactive
+          npx --yes eas-cli@latest update --branch main --platform ios --environment production --message "Oris Assistant ${GITHUB_SHA::7}" --non-interactive
+          echo "Oris Assistant est publié. Ouvre Expo Go avec le compte tixeem : il est dans tes projets." >> "$GITHUB_STEP_SUMMARY"

@@ -2,28 +2,20 @@
 
 Ton assistant personnel sur iPhone et iPad : tu lui parles, il répond à voix haute, il retient et il agit.
 
-## L'installer pour l'essayer (gratuit)
+## L'ouvrir sur l'iPhone, sans PC (gratuit)
 
-Il faut un PC avec [Node.js](https://nodejs.org) (version 20 ou plus) et l'appli **Expo Go** sur l'iPhone.
+À chaque changement sur la branche `claude/oris-assistant`, GitHub vérifie l'app et la publie dans Expo Go.
 
-```bash
-git clone -b claude/oris-assistant https://github.com/tixeem/orisapp
-cd orisapp/assistant
-npm install
-npx expo install --fix
-npx expo start --tunnel
-```
+À faire une seule fois :
 
-Scanne le QR code avec l'appareil photo de l'iPhone. Au premier lancement, donne ton prénom et colle ta clé Gemini
-(gratuite sur [Google AI Studio](https://aistudio.google.com/apikey)). Le PC doit rester allumé.
+1. Sur [expo.dev](https://expo.dev/settings/access-tokens), crée un « access token » et copie-le.
+2. Dans ce dépôt GitHub : Settings > Secrets and variables > Actions > New repository secret. Nom : `EXPO_TOKEN`. Valeur : le token.
+3. Onglet Actions > la dernière ligne « Oris Assistant » > Re-run all jobs.
 
-Pour l'installer sans PC, avec son icône, il faut un compte Apple Developer (99 €/an) :
+Ouvre ensuite **Expo Go**, connecté au même compte Expo : Oris Assistant est dans tes projets.
+Au premier lancement, donne ton prénom et colle ta clé Gemini.
 
-```bash
-npx eas-cli@latest init
-npx eas-cli@latest build --platform ios
-npx eas-cli@latest submit --platform ios
-```
+Avec un ordinateur : `cd assistant`, `npm install`, puis `npx expo start --tunnel`.
 
 ## Ce qu'il sait faire
 
